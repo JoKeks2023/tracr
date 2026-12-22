@@ -999,6 +999,18 @@ pub fn usage_sums_in(
     end: i64,
     revision: &str,
 ) -> Result<Vec<UsageSum>> {
+    usage_sums_starting_in(conn, session_id, (start, end), end, revision)
+}
+
+/// Like `usage_sums_in`, for the records that start in `[start, end)` and
+/// end by `until`: a part of a range that itself ends at `until`.
+pub fn usage_sums_starting_in(
+    conn: &Connection,
+    session_id: &str,
+    (start, end): (i64, i64),
+    until: i64,
+    revision: &str,
+) -> Result<Vec<UsageSum>> {
     let mut stmt = conn.prepare(&format!(
         "SELECT u.actor_id, u.model, u.identified, COUNT(*),
                 COALESCE(SUM(u.input_fresh), 0), SUM(u.input_fresh IS NULL),
@@ -1008,10 +1020,10 @@ pub fn usage_sums_in(
          FROM usage_record u
          LEFT JOIN cost_estimate c ON c.usage_id = u.id AND c.pricing_revision = ?4
          WHERE u.session_id = ?1 AND u.canonical = 1 AND u.extent_start >= ?2 AND u.extent_start < ?3
-           AND COALESCE(u.extent_end, u.extent_start) <= ?3
+           AND COALESCE(u.extent_end, u.extent_start) <= ?5
          GROUP BY u.actor_id, u.model, u.identified ORDER BY u.actor_id, u.model, u.identified DESC"
     ))?;
-    let rows = stmt.query_map(params![session_id, start, end, revision], |r| {
+    let rows = stmt.query_map(params![session_id, start, end, revision, until], |r| {
         Ok(UsageSum {
             actor_id: r.get(0)?,
             model: r.get(1)?,

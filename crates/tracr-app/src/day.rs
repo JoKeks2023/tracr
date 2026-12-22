@@ -646,6 +646,32 @@ pub fn sessions(
     })
 }
 
+/// Usage of a session per actor and model: the records that start in `range`
+/// and end by `until`.
+pub(crate) fn usage_lines(
+    conn: &Connection,
+    session_id: &str,
+    range: (i64, i64),
+    until: i64,
+    pricing_revision: &str,
+) -> Result<Vec<UsageLine>> {
+    let sums = derived::usage_sums_starting_in(conn, session_id, range, until, pricing_revision)?;
+    Ok(sums
+        .into_iter()
+        .map(|u| UsageLine {
+            cost: u.cost.into(),
+            actor_id: u.actor_id,
+            model: u.model,
+            identified: u.identified,
+            records: u.records,
+            input_fresh: u.input_fresh.into(),
+            cache_creation: u.cache_creation.into(),
+            cache_read: u.cache_read.into(),
+            output: u.output.into(),
+        })
+        .collect())
+}
+
 /// Every session active in `[start, end)` with its actors, usage and cost
 /// clipped to that range, plus the range's identified and unidentified cost.
 fn session_days(
@@ -692,21 +718,7 @@ fn session_days(
                 tool_calls,
             });
         }
-        let usage: Vec<UsageLine> =
-            derived::usage_sums_in(conn, &s.id, start, end, pricing_revision)?
-                .into_iter()
-                .map(|u| UsageLine {
-                    cost: u.cost.into(),
-                    actor_id: u.actor_id,
-                    model: u.model,
-                    identified: u.identified,
-                    records: u.records,
-                    input_fresh: u.input_fresh.into(),
-                    cache_creation: u.cache_creation.into(),
-                    cache_read: u.cache_read.into(),
-                    output: u.output.into(),
-                })
-                .collect();
+        let usage = usage_lines(conn, &s.id, (start, end), end, pricing_revision)?;
         let mut cost = CostView::default();
         for u in &usage {
             if u.identified {

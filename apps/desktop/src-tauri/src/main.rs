@@ -500,6 +500,17 @@ async fn project_overview(
 }
 
 #[tauri::command]
+async fn target_overview(
+    ctx: tauri::State<'_, Ctx>,
+    from: String,
+    to: String,
+) -> Result<tracr_app::targets::TargetOverview, String> {
+    Reader::open(&ctx.dir()?)
+        .and_then(|r| r.target_overview(&from, &to))
+        .map_err(err)
+}
+
+#[tauri::command]
 async fn get_quota_prefs(ctx: tauri::State<'_, Ctx>) -> Result<QuotaPrefs, String> {
     Ok(quota::load_prefs(&ctx.dir()?))
 }
@@ -1558,6 +1569,7 @@ fn main() {
             get_quota_prefs,
             set_quota_prefs,
             project_overview,
+            target_overview,
             limits,
             limits_tap,
             session_trace,
