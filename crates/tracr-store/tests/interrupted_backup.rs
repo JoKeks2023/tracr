@@ -6,11 +6,10 @@ use tempfile::TempDir;
 use tracr_store::connection::open_ledger;
 use tracr_store::migrate::{LEDGER_MIGRATIONS, migrate, migrate_ledger};
 
-/// `VACUUM INTO` writes straight to the final name. If it does not finish (the
-/// process is killed, the disk is full), an incomplete file stays there and
-/// looks like a good backup. A damaged page stops it halfway here.
+/// If `VACUUM INTO` does not finish (the process is killed, the disk is full),
+/// what it leaves must not have the name of a good backup. A damaged page
+/// stops it halfway here.
 #[test]
-#[ignore = "an interrupted backup stays under the name of a finished one (migrate.rs)"]
 fn an_interrupted_backup_does_not_look_like_a_finished_one() {
     let dir = TempDir::new().unwrap();
     let (ledger, backups) = (dir.path().join("ledger.sqlite"), dir.path().join("backups"));

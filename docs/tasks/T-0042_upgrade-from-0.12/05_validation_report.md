@@ -42,14 +42,14 @@
 Disk: the backup is as large as the ledger (364 MB), the ledger grows by 32 MB, and the rebuild needs room for a second derived store (356 MB).
 
 ## Findings
-1. **An interrupted backup looks like a finished one.** `VACUUM INTO` writes to the final name (`crates/tracr-store/src/migrate.rs`, `migrate`). Killed there, an incomplete `ledger-premigration-v3-….sqlite` stays, with a `-journal` file. The next start adds a good backup beside it and says nothing. Whoever goes back with the incomplete one gets "file is not a database", or, if the journal is copied too, an **empty ledger without any error**. Test: `tracr-store/tests/interrupted_backup.rs`, ignored; it stops the backup with a damaged page instead of a kill. Likely fix: write to a temporary name, then rename.
+1. **An interrupted backup looks like a finished one.** `VACUUM INTO` writes to the final name (`crates/tracr-store/src/migrate.rs`, `migrate`). Killed there, an incomplete `ledger-premigration-v3-….sqlite` stays, with a `-journal` file. The next start adds a good backup beside it and says nothing. Whoever goes back with the incomplete one gets "file is not a database", or, if the journal is copied too, an **empty ledger without any error**. Test: `tracr-store/tests/interrupted_backup.rs`; it stops the backup with a damaged page instead of a kill. **Fixed since:** the backup is written as `….sqlite.partial` and renamed when it is complete.
 2. **The desktop app never upgrades a ledger without approved provider roots** (read, not run). `start_runtime` returns early (`apps/desktop/src-tauri/src/main.rs:98`), so nothing migrates or rebuilds. Shown with the CLI on such a ledger: the reader answers "derived store out of date … run `tracr rebuild`", where 0.12.0 showed the days. Concerns users who removed all roots but kept their history. Any derived schema change does this.
 3. **First start of the desktop app** (read, not run): the migration runs in `setup` on the main thread, so the window waits for the backup. Until the rebuild is done, day views get the "out of date" error.
 
 ## Regression tests
 - `crates/tracr-app/tests/upgrade_012.rs` with `tests/fixtures/ledger-0.12.0` (192 KB): backup, rows, one migration, every figure, new records after the upgrade. Two faults put in for a moment (another stall limit; a migration that adds a row) made it fail.
 - If the bundled prices change, the test leaves out costs, analytics and the agent sessions CSV; the rest stays compared.
-- `cargo fmt`, clippy with `-D warnings` and all tests of `tracr-app` and `tracr-store`: pass, one ignored (finding 1).
+- `cargo fmt`, clippy with `-D warnings` and all tests of `tracr-app` and `tracr-store`: pass. The test for finding 1 was ignored until its fix.
 
 ## Not verified
 - A real ledger, and the binary from the 0.12.0 release (built from the tag instead).

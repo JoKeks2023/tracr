@@ -3,6 +3,8 @@
 //! Migrations are embedded SQL files tracked by `PRAGMA user_version`.
 //! Before migrating an existing ledger, a backup is written with
 //! `VACUUM INTO` (never a raw file copy: recent commits may sit in the WAL).
+//! It gets its final name when it is complete; a `.partial` file is a backup
+//! that was interrupted.
 
 use std::path::{Path, PathBuf};
 
@@ -86,7 +88,12 @@ pub fn migrate(
     let backup = if from > 0 {
         std::fs::create_dir_all(backup_dir)?;
         let path = backup_dir.join(format!("ledger-premigration-v{from}-{stamp}.sqlite"));
-        conn.execute("VACUUM INTO ?1", [path.to_string_lossy().as_ref()])?;
+        // Under another name until it is complete: an interrupted backup must
+        // not look like a finished one (T-0042).
+        let partial = path.with_extension("sqlite.partial");
+        conn.execute("VACUUM INTO ?1", [partial.to_string_lossy().as_ref()])?;
+        std::fs::File::open(&partial)?.sync_all()?;
+        std::fs::rename(&partial, &path)?;
         Some(path)
     } else {
         None
