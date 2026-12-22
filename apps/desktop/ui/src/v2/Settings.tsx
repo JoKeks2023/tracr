@@ -130,7 +130,7 @@ function ProjectsPane({ onChanged }: { onChanged: (text: string, error?: boolean
               <li key={p.id} className={deleting === p.id ? "asking" : undefined}>
                 {renaming?.id === p.id ? (
                   <>
-                    <input className="sinput" value={renaming.name} maxLength={80} aria-label="Project name" onChange={(e) => setRenaming({ id: p.id, name: e.target.value })} />
+                    <input className="sinput" value={renaming.name} maxLength={80} aria-label={t("projectNameLabel")} onChange={(e) => setRenaming({ id: p.id, name: e.target.value })} />
                     <span className="acts">
                       <button className="btn s" disabled={busy || renaming.name.trim() === ""} onClick={() => run({ op: "rename", id: p.id, name: renaming.name }, `${t("rename")}: ${renaming.name.trim()}`)}>{t("save")}</button>
                       <button className="btn s" disabled={busy} onClick={() => setRenaming(null)}>{t("cancel")}</button>
@@ -183,7 +183,7 @@ function ProjectsPane({ onChanged }: { onChanged: (text: string, error?: boolean
                     className="ssel"
                     value={nameOf(current) ? current : ""}
                     disabled={busy}
-                    aria-label={`Project of ${r.label}`}
+                    aria-label={t("projectOfRepo", { name: r.label })}
                     onChange={(e) =>
                       void run(
                         { op: "map", repository: r.key, project: e.target.value === "" ? null : e.target.value },

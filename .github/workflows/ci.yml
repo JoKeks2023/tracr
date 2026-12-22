@@ -41,6 +41,14 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      # `tauri build` refuses to run when these differ in major.minor, and no
+      # check on a pull request runs it.
+      - name: Tauri crate and npm package match
+        run: |
+          crate=$(awk '/^name = "tauri"$/ { getline; gsub(/version = |"/, ""); print }' Cargo.lock)
+          npm=$(jq -r '.dependencies["@tauri-apps/api"]' apps/desktop/package.json)
+          echo "tauri $crate, @tauri-apps/api $npm"
+          [ -n "$crate" ] && [ "${crate%.*}" = "${npm%.*}" ]
       - name: Typecheck the desktop UI
         working-directory: apps/desktop
         run: pnpm install --frozen-lockfile && pnpm typecheck

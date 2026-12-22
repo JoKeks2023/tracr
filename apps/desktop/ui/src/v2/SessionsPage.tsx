@@ -129,7 +129,7 @@ export function SessionsPage({
 
       <section className="panel" aria-label={t("tabSessions")} aria-busy={busy}>
         {list && list.sessions.length === 0 ? (
-          <div className="vempty" style={{ margin: "2rem 1rem" }}>
+          <div className="vempty" style={{ margin: "2rem auto" }}>
             <h2>{active ? t("searchNone") : t("sessionsEmpty")}</h2>
             <p>{active ? t("searchNoneHint") : t("sessionsEmptyHint")}</p>
           </div>

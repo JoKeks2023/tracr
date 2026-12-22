@@ -172,9 +172,16 @@ pub fn inspect(repo: &Path) -> ProjectSetup {
             canon,
         }
     });
+    // One may be a link to the other: then both are the same text.
+    let real = |name: &str| fs::canonicalize(repo.join(name)).ok();
+    let same = real("CLAUDE.md").is_some_and(|c| real("AGENTS.md") == Some(c));
     let mut findings = Vec::new();
-    // setup §4: referenced instruction file missing.
-    for f in &instructions {
+    // setup §4: referenced instruction file missing. A linked pair is one file
+    // and is reported once.
+    for f in instructions
+        .iter()
+        .filter(|f| !(same && f.file.path == "AGENTS.md"))
+    {
         let base = repo.join(&f.file.path);
         let dir = base.parent().unwrap_or(repo);
         for r in &f.references {
@@ -206,9 +213,6 @@ pub fn inspect(repo: &Path) -> ProjectSetup {
                             .any(|r| r.trim_start_matches("./") == to)
                     })
             };
-            // One may be a link to the other: then both are the same text.
-            let real = |name: &str| fs::canonicalize(repo.join(name)).ok();
-            let same = real("CLAUDE.md").is_some_and(|c| real("AGENTS.md") == Some(c));
             if !same && !refers("CLAUDE.md", "AGENTS.md") && !refers("AGENTS.md", "CLAUDE.md") {
                 findings.push(SetupFinding {
                     rule: "setup.instructions_unlinked@1",
@@ -333,6 +337,12 @@ mod tests {
         fs::write(repo.join("CLAUDE.md"), "Rules here.").unwrap();
         std::os::unix::fs::symlink("CLAUDE.md", repo.join("AGENTS.md")).unwrap();
         assert_eq!(inspect(repo).findings, []);
+
+        // It is one text, so a missing reference in it is one finding.
+        fs::write(repo.join("CLAUDE.md"), "Read @docs/missing.md first.").unwrap();
+        let findings = inspect(repo).findings;
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert!(findings[0].message.starts_with("CLAUDE.md references"));
     }
 
     #[test]

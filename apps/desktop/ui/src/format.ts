@@ -180,3 +180,19 @@ export function toTime(ms: number, tz: string): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).format(ms);
 }
 
+
+/** A coverage or device state as a person reads it. */
+export function stateText(state: string): string {
+  const known: Record<string, string> = {
+    collecting: t("stCollecting"),
+    missing: t("stMissing"),
+    degraded: t("stDegraded"),
+    gap: t("stGap"),
+    unknown: t("stUnknown"),
+    active: t("stActive"),
+    idle: t("stIdle"),
+    locked: t("stLocked"),
+    suspended: t("stSuspended"),
+  };
+  return known[state] ?? state.replaceAll("_", " ");
+}

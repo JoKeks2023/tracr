@@ -16,7 +16,7 @@
   --warning-11: #e8b04a; --text-muted: var(--mute);
 
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
-  display: grid; grid-template-columns: 72px minmax(0, 1fr); height: 100%;
+  display: grid; grid-template-columns: 84px minmax(0, 1fr); height: 100%;
   background: var(--bg); color: var(--tx); font: 13px/1.45 -apple-system, "SF Pro Text", system-ui, sans-serif;
 }
 
@@ -39,7 +39,7 @@
 /* ---- rail ---- */
 .v2 .rail { background: var(--rail); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; padding: 14px 0; gap: 4px; }
 .v2 .rail-drag { height: 28px; flex: none; width: 100%; }
-.v2 .nav { width: 60px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; border: 0; background: none; border-radius: 8px; color: var(--mute); font: 11px -apple-system, system-ui, sans-serif; cursor: pointer; }
+.v2 .nav { width: 76px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; border: 0; background: none; border-radius: 8px; color: var(--mute); font: 11px -apple-system, system-ui, sans-serif; cursor: pointer; }
 .v2 .nav svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .v2 .nav:hover { color: var(--tx-hi); }
 .v2 .nav[aria-current="page"] { background: var(--sel); color: var(--tx-hi); }
@@ -197,7 +197,8 @@
 .v2 .ssel { max-width: 16rem; }
 .v2 .sfilters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
 .v2 .sfilter { display: flex; flex-direction: column; gap: 3px; min-width: 8rem; }
-.v2 .sfilter.grow { flex: 1 1 14rem; }
+.v2 .sfilter.grow { flex: 1 1 18rem; }
+.v2 .sfilter .sinput, .v2 .sfilter .ssel { height: 28px; box-sizing: border-box; }
 .v2 .sfilter .ssel { max-width: 12rem; }
 .v2 .st-pane p.vnote { margin: 0 0 6px; }
 @media (max-width: 900px) { .v2 .st { grid-template-columns: 180px minmax(0, 1fr); } }

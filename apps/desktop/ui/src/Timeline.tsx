@@ -1,15 +1,11 @@
 import { QualityFooter } from "./QualityFooter";
 import { t } from "./i18n";
 import { useMemo, useState } from "react";
-import { duration, hhmm, shortId } from "./format";
+import { duration, hhmm, shortId, stateText } from "./format";
+import { statusText } from "./IntervalSheet";
 import type { ActorDay, DayAgents, HumanAtom, LaneInterval, Segment, SessionDay } from "./types";
 
 const HOUR = 3_600_000;
-const REASON_LABEL: Record<string, string> = {
-  coverage_gap: "coverage gap: tracr was not collecting everything needed",
-  conflicting_evidence: "conflicting evidence: prompts in several sessions interleave",
-  unresolved_window: "unresolved: the gap could not be bridged",
-};
 
 const COVERAGE_RANK: Record<string, number> = { collecting: 0, unknown: 1, missing: 2 };
 
@@ -30,7 +26,7 @@ function coverageRollup(coverage: Record<string, LaneInterval[]>): LaneInterval[
     for (const [key, v] of all) {
       const hit = v.find((i) => i.start <= a && i.end > a);
       if (!hit) continue;
-      if (hit.state !== "collecting") notes.push(`${key}: ${hit.state}${hit.reason ? ` (${hit.reason.replaceAll("_", " ")})` : ""}`);
+      if (hit.state !== "collecting") notes.push(`${key.replaceAll("_", " ")}: ${stateText(hit.state)}${hit.reason ? ` (${hit.reason.replaceAll("_", " ")})` : ""}`);
       if (!worst || COVERAGE_RANK[hit.state] > COVERAGE_RANK[worst.state]) worst = hit;
     }
     if (!worst) continue;
@@ -103,9 +99,10 @@ function Bars({ segments, range, tz, sub, overlay }: {
         ]
           .filter(Boolean)
           .join(" ");
+        const basis = (b: string) => (b === "observed" ? t("tipObserved") : b === "bounded" ? t("tipBounded") : b);
         const title =
-          `${hhmm(g.start, tz)}–${hhmm(g.end, tz)} · ${duration(g.end - g.start)} agent execution\n` +
-          `start ${g.clipped_start ? "before this day" : g.start_basis} · end ${g.clipped_end ? "after this day" : g.end_basis}`;
+          `${hhmm(g.start, tz)}–${hhmm(g.end, tz)} · ${duration(g.end - g.start)} ${t("tipExecution")}\n` +
+          t("tipEdges", { start: g.clipped_start ? t("tipBeforeDay") : basis(g.start_basis), end: g.clipped_end ? t("tipAfterDay") : basis(g.end_basis) });
         return (
           <div
             key={i}
@@ -123,12 +120,12 @@ function actorLabel(a: ActorDay) {
   if (a.actor_kind === "known" && a.native_agent_id) {
     return (
       <>
-        agent <span className="mono">{shortId(a.native_agent_id, 10)}</span>
+        {t("agentWord")} <span className="mono">{shortId(a.native_agent_id, 10)}</span>
       </>
     );
   }
   return (
-    <span title="Main-chain activity. The transcripts do not document which agent this is, so tracr does not claim one (AD-21).">
+    <span title={t("tipMainChain")}>
       {t("mainChain")} <span className="muted">· {t("actorUnknown")}</span>
     </span>
   );
@@ -159,14 +156,14 @@ function SessionLane({ s, range, tz, marks, selected, onSelect }: {
       >
         <div className="label">
           <span className="name" title={s.cwd ?? undefined}>
-            {s.repository_label ?? s.label ?? "no working directory"}
+            {s.repository_label ?? s.label ?? t("noWorkingDirectory")}
           </span>
           <span className="id mono">{shortId(s.native_session_id)}</span>
         </div>
         <div className="track">
           <Grid range={range} marks={marks} />
-          {s.engagement_instants.map((t, i) => (
-            <div key={i} className="instant" style={{ left: pct(range, t) }} title={`Human prompt ${hhmm(t, tz)}`} />
+          {s.engagement_instants.map((at, i) => (
+            <div key={i} className="instant" style={{ left: pct(range, at) }} title={t("tipPrompt", { time: hhmm(at, tz) })} />
           ))}
         </div>
       </div>
@@ -184,7 +181,7 @@ function SessionLane({ s, range, tz, marks, selected, onSelect }: {
           <div className="label">
             <button className="expander" onClick={() => setOpen(!open)} aria-expanded={open}>
               <span className={`chevron${open ? " open" : ""}`}>▶</span>
-              {subs.length} subagents <span className="muted">· {duration(subExec)}</span>
+              {t("subagentCount", { n: subs.length })} <span className="muted">· {duration(subExec)}</span>
             </button>
           </div>
           <div className="track">
@@ -253,14 +250,14 @@ export function Timeline({ day, selected, onSelect, onAtom }: {
               style={{ left: pct(range, Math.max(a.start, range.start)), width: width(range, Math.max(a.start, range.start), Math.min(a.end, range.end)) }}
               title={
                 a.status === "work"
-                  ? `${hhmm(a.start, tz)}–${hhmm(a.end, tz)} · ${duration(a.end - a.start)} counted (inferred, provisional)\n${
+                  ? `${hhmm(a.start, tz)}–${hhmm(a.end, tz)} · ${duration(a.end - a.start)} · ${statusText(a)}\n${
                       a.attribution?.state === "confirmed"
-                        ? `→ ${a.attribution.labels.join(", ")} (${a.attribution.level})`
+                        ? `→ ${a.attribution.labels.join(", ")}`
                         : a.attribution?.state === "conflicting"
-                          ? `conflicting: ${a.attribution.labels.join(", ")}`
-                          : "unattributed: no repository context (root not approved or not a repository)"
+                          ? t("tipConflicting", { list: a.attribution.labels.join(", ") })
+                          : t("tipNoTarget")
                     }`
-                  : `${hhmm(a.start, tz)}–${hhmm(a.end, tz)} · ${duration(a.end - a.start)} unknown, not counted\n${REASON_LABEL[a.unknown_reason ?? ""] ?? a.unknown_reason}${a.proposals.length ? `\nProposal: work may have ended at ${hhmm(a.proposals[0].at, tz)} (last input)` : ""}`
+                  : `${hhmm(a.start, tz)}–${hhmm(a.end, tz)} · ${duration(a.end - a.start)} · ${statusText(a)}${a.proposals.length ? `\n${t("tipProposal", { time: hhmm(a.proposals[0].at, tz) })}` : ""}`
               }
             />
           ))}
@@ -276,7 +273,7 @@ export function Timeline({ day, selected, onSelect, onAtom }: {
                 key={i}
                 className={`human reviewed ${a.status}`}
                 style={{ left: pct(range, Math.max(a.start, range.start)), width: width(range, Math.max(a.start, range.start), Math.min(a.end, range.end)) }}
-                title={`${hhmm(a.start, tz)}–${hhmm(a.end, tz)} · ${duration(a.end - a.start)} ${a.status === "work" ? "counted" : a.status === "unknown" ? "unknown" : "break"} (reviewed)${a.target_labels.length ? `\n→ ${a.target_labels.join(", ")}` : ""}`}
+                title={`${hhmm(a.start, tz)}–${hhmm(a.end, tz)} · ${duration(a.end - a.start)} · ${t(a.status === "work" ? "tipCounted" : a.status === "unknown" ? "tipOpen" : "tipBreak")} (${t("tipReviewed")})${a.target_labels.length ? `\n→ ${a.target_labels.join(", ")}` : ""}`}
               />
             ))}
           </div>
@@ -291,7 +288,7 @@ export function Timeline({ day, selected, onSelect, onAtom }: {
               key={i}
               className={`lane device-${d.state}`}
               style={{ left: pct(range, Math.max(d.start, range.start)), width: width(range, Math.max(d.start, range.start), Math.min(d.end, range.end)) }}
-              title={`${hhmm(d.start, tz)}–${hhmm(d.end, tz)} · ${d.state}`}
+              title={`${hhmm(d.start, tz)}–${hhmm(d.end, tz)} · ${stateText(d.state)}`}
             />
           ))}
         </div>
@@ -305,7 +302,7 @@ export function Timeline({ day, selected, onSelect, onAtom }: {
               key={`x${i}`}
               className={`lane coverage-${e.state === "gap" ? "missing" : "degraded"} stream-extent`}
               style={{ left: pct(range, Math.max(e.start, range.start)), width: width(range, Math.max(e.start, range.start), Math.min(e.end, range.end)) }}
-              title={`${hhmm(e.start, tz)}–${hhmm(e.end, tz)} · ${e.state === "gap" ? "ingestion gap" : "degraded (unreadable record)"}${e.reason ? `\n${e.reason.replaceAll("_", " ")}` : ""}`}
+              title={`${hhmm(e.start, tz)}–${hhmm(e.end, tz)} · ${t(e.state === "gap" ? "tipStreamGap" : "tipStreamDegraded")}${e.reason ? `\n${e.reason.replaceAll("_", " ")}` : ""}`}
             />
           ))}
           {coverage.map((c, i) => (
@@ -313,7 +310,7 @@ export function Timeline({ day, selected, onSelect, onAtom }: {
               key={i}
               className={`lane coverage-${c.state}`}
               style={{ left: pct(range, Math.max(c.start, range.start)), width: width(range, Math.max(c.start, range.start), Math.min(c.end, range.end)) }}
-              title={`${hhmm(c.start, tz)}–${hhmm(c.end, tz)} · ${c.state}${c.reason ? `\n${c.reason}` : ""}`}
+              title={`${hhmm(c.start, tz)}–${hhmm(c.end, tz)} · ${stateText(c.state)}${c.reason ? `\n${c.reason}` : ""}`}
             />
           ))}
         </div>
