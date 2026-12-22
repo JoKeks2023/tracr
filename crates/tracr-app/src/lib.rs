@@ -387,8 +387,8 @@ impl App {
         Ok(id)
     }
 
-    /// Binds a session or repository to a target, ends a binding, or rejects
-    /// a suggestion (S3.2). Bindings change attribution, so the caller
+    /// Binds a session or repository to a target, ends a binding, rejects a
+    /// suggestion or takes a rejection back (S3.2). Bindings change attribution, so the caller
     /// updates the derived store afterwards (`Collector::binding_op` does).
     pub fn binding_op(&mut self, op: &bindings::BindingOp) -> Result<String> {
         let mut config = bindings::read_config(&self.conn)?;

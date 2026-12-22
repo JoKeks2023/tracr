@@ -128,6 +128,7 @@ This ordering is for **attribution only**. Whether a human-timeline instant coun
 
 - Reattribution creates a Correction on the attribution axis. It references the subject at a specific revision, the old and new target, actor, time and optional reason.
 - **Rejections persist.** A rejected (subject, target) pair is not re-suggested after reindexing, parser upgrades or rule changes. A *new* rule version may re-suggest only if the rejection is scoped to the old rule and the user has chosen that behavior (**Unresolved**, [OQ-P-06](open-questions.md#product-questions)).
+- The user can take a rejection back; the pair can then be suggested, and rejected, again. The old rejection stays on record.
 - A binding can be ended (valid-to set). This never retroactively changes reviewed worklog revisions.
 
 ## 7. Multiple targets, joint contexts and allocation
