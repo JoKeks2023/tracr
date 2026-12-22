@@ -92,13 +92,57 @@ fn fixture_corpus_covers_the_validated_range() {
         .iter()
         .map(|d| d.file_name().unwrap().to_string_lossy().into_owned())
         .collect();
-    assert_eq!(versions, ["2.1.231", "2.1.236", "2.1.267", "2.1.281"]);
+    assert_eq!(
+        versions,
+        [
+            "2.1.231", "2.1.236", "2.1.267", "2.1.281", "2.1.316", "2.1.335", "2.1.355"
+        ]
+    );
     let adapter = ClaudeAdapter::new();
     for v in &versions {
         assert!(adapter.manifest().select(Some(v)).is_validated(), "{v}");
     }
-    assert!(!adapter.manifest().select(Some("2.1.282")).is_validated());
+    // No transcript of 2.1.282–2.1.315 was seen, and none after 2.1.355.
+    for v in ["2.1.230", "2.1.282", "2.1.315", "2.1.356"] {
+        assert!(!adapter.manifest().select(Some(v)).is_validated(), "{v}");
+    }
     assert!(!adapter.manifest().select(None).is_validated());
+    // The older range keeps its label, which the ledger stores per observation.
+    assert_eq!(
+        adapter.manifest().select(Some("2.1.281")).label(),
+        "2.1.231..=2.1.281"
+    );
+}
+
+/// The compaction mapping is gated on fixtures (OQ-I-07): every fixture
+/// version must hold `compact_boundary` records with both token counts.
+#[test]
+fn every_fixture_version_has_compactions_with_token_counts() {
+    let adapter = ClaudeAdapter::new();
+    let s = stream(StreamRole::Main);
+    for dir in version_dirs() {
+        let mut found = 0;
+        for line in fs::read_to_string(dir.join("records.jsonl"))
+            .unwrap()
+            .lines()
+        {
+            let ExtractOutcome::Record(r) =
+                adapter.extract(line.as_bytes(), &ExtractContext { stream: &s })
+            else {
+                continue;
+            };
+            if r.subtype.as_deref() != Some("compact_boundary") {
+                continue;
+            }
+            found += 1;
+            let int = |key: &str| match r.facts.markers.get(key) {
+                Some(Marker::Int(n)) => *n,
+                other => panic!("{}: {key} is {other:?}", dir.display()),
+            };
+            assert!(int("compact_post_tokens") < int("compact_pre_tokens"));
+        }
+        assert!(found > 0, "{}: no compact_boundary", dir.display());
+    }
 }
 
 #[test]
@@ -444,6 +488,15 @@ fn ignored_quarantined_and_shape_failures() {
         "frame-link",
         "fork-context-ref",
         "tools-used",
+        "api-request-route",
+        "artifact-autoreact-ledger",
+        "artifact-comment-monitor",
+        "call-started",
+        "custom-title",
+        "data-flow-incomplete",
+        "data-flow-records",
+        "derived-from",
+        "session-owner",
     ] {
         let line = format!(r#"{{"type":"{t}","sessionId":"s","message":{{"content":"SECRET"}}}}"#);
         assert_eq!(key(&line), format!("ignored/{t}"));

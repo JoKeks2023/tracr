@@ -1,8 +1,10 @@
 //! The Claude Code capability manifest (AD-19, AD-21).
 //!
-//! Validated range: producer versions 2.1.231–2.1.281. The committed
-//! fixtures under `fixtures/<version>/` (2.1.231, 2.1.236, 2.1.267, 2.1.281)
-//! were reduced from real local transcripts and pass `tests/extract.rs`.
+//! Validated ranges: producer versions 2.1.231–2.1.281 and 2.1.316–2.1.355.
+//! The committed fixtures under `fixtures/<version>/` (2.1.231, 2.1.236,
+//! 2.1.267, 2.1.281; 2.1.316, 2.1.335, 2.1.355) have the structure of real
+//! local transcripts and pass `tests/extract.rs`. No transcript of
+//! 2.1.282–2.1.315 was available, so those versions stay unvalidated (T-0041).
 
 use tracr_core::manifest::{CapabilityManifest, GatedCapability, VersionRange};
 
@@ -30,6 +32,13 @@ pub const KNOWN_RECORD_TYPES: &[&str] = &[
 /// messages that are already in the transcript (content); `frame-link`,
 /// `fork-context-ref` and `tools-used` are UI and side state. None is a
 /// prompt or an agent event, so ignoring them loses no evidence.
+///
+/// Seen in producers 2.1.316–2.1.355 (T-0041): `call-started` repeats the ID
+/// of a `tool_use` block that the transcript also holds; `api-request-route`
+/// logs API requests; `custom-title` is content; `session-owner` is account
+/// state; `data-flow-records`, `data-flow-incomplete`, `derived-from`,
+/// `artifact-autoreact-ledger` and `artifact-comment-monitor` are side state
+/// without a time of their own.
 pub const IGNORED_RECORD_TYPES: &[&str] = &[
     "api-request",
     "api-request-blob",
@@ -37,6 +46,15 @@ pub const IGNORED_RECORD_TYPES: &[&str] = &[
     "frame-link",
     "fork-context-ref",
     "tools-used",
+    "api-request-route",
+    "artifact-autoreact-ledger",
+    "artifact-comment-monitor",
+    "call-started",
+    "custom-title",
+    "data-flow-incomplete",
+    "data-flow-records",
+    "derived-from",
+    "session-owner",
     "attachment",
     "last-prompt",
     "ai-title",
@@ -87,13 +105,17 @@ pub fn manifest() -> CapabilityManifest {
     CapabilityManifest {
         adapter: "claude_code_transcript",
         extractor_version: EXTRACTOR_VERSION,
-        validated_ranges: vec![VersionRange::new("2.1.231", "2.1.281")],
+        validated_ranges: vec![
+            VersionRange::new("2.1.231", "2.1.281"),
+            VersionRange::new("2.1.316", "2.1.355"),
+        ],
         interactive_values: INTERACTIVE_ENTRYPOINTS.to_vec(),
         ignored_record_types: IGNORED_RECORD_TYPES.to_vec(),
         known_record_types: KNOWN_RECORD_TYPES.to_vec(),
         fixture_gated: vec![GatedCapability {
             name: "compaction_mapping",
-            // Validated by the compact_boundary records in fixtures/2.1.231..2.1.281.
+            // Validated by the compact_boundary records in the fixtures of every
+            // version in both ranges.
             fallback: "no context_compacted events (OQ-I-07)",
         }],
         // AD-21: transcript structure alone does not document the main agent.

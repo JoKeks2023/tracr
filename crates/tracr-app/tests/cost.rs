@@ -296,10 +296,11 @@ fn stated_speed_and_geography_choose_the_price_rule() {
 fn compactions_are_stated_on_the_session_and_change_no_agent_time() {
     // T-0025/T-0026: a compaction's request is not in the transcript, so the
     // estimate leaves it out and the session says how many there were.
-    let run = |with_compaction: bool| {
+    let run_version = |with_compaction: bool, version: &str| {
         let dir = TempDir::new().unwrap();
         let (data, root) = (dir.path().join("data"), dir.path().join("projects"));
         let mut a = ClaudeSession::new(A);
+        a.version = version.into();
         let mut lines = vec![a.prompt("09:00"), a.assistant("09:01", "m1", 10)];
         if with_compaction {
             lines.push(a.compact_boundary("09:30", 500_000, 20_000));
@@ -321,10 +322,20 @@ fn compactions_are_stated_on_the_session_and_change_no_agent_time() {
             s.last_evidence_at,
         )
     };
+    let run = |with_compaction: bool| run_version(with_compaction, "2.1.281");
     let (n0, exec0, cost0, _) = run(false);
     let (n1, exec1, cost1, last1) = run(true);
     assert_eq!((n0, n1), (0, 1));
     assert_eq!(exec0, exec1, "a compaction marker is not agent activity");
     assert_eq!(cost0, cost1, "never priced: stated, not invented");
     assert!(last1.is_some());
+    // T-0041: also for the newer validated range, not for versions outside it.
+    for (version, n) in [
+        ("2.1.316", 1),
+        ("2.1.355", 1),
+        ("2.1.300", 0),
+        ("2.1.356", 0),
+    ] {
+        assert_eq!(run_version(true, version).0, n, "{version}");
+    }
 }

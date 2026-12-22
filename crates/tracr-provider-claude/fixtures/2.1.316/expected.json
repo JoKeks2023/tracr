@@ -1,0 +1,63 @@
+{
+  "main.jsonl": {
+    "lines": 80,
+    "outcomes": {
+      "agent_message": 13,
+      "ignored/ai-title": 4,
+      "ignored/api-request": 6,
+      "ignored/api-request-blob": 7,
+      "ignored/api-request-shape": 1,
+      "ignored/atis-latch": 5,
+      "ignored/attachment": 18,
+      "ignored/file-history-snapshot": 1,
+      "ignored/last-prompt": 5,
+      "ignored/mode": 6,
+      "ignored/permission-mode": 5,
+      "ignored/tools-used": 1,
+      "tool_finished": 7,
+      "user_interaction/prompt_submitted": 1
+    },
+    "role": "main"
+  },
+  "records.jsonl": {
+    "lines": 84,
+    "outcomes": {
+      "agent_input/automated_origin": 2,
+      "agent_input/compact_summary": 2,
+      "agent_input/meta": 7,
+      "agent_input/tool_or_system_output": 5,
+      "agent_message": 3,
+      "ignored/ai-title": 2,
+      "ignored/api-request": 2,
+      "ignored/api-request-blob": 2,
+      "ignored/api-request-shape": 2,
+      "ignored/atis-latch": 2,
+      "ignored/attachment": 1,
+      "ignored/bridge-session": 2,
+      "ignored/file-history-delta": 2,
+      "ignored/file-history-snapshot": 2,
+      "ignored/last-prompt": 2,
+      "ignored/mode": 2,
+      "ignored/permission-mode": 2,
+      "ignored/session-owner": 2,
+      "ignored/tools-used": 2,
+      "pr_observed": 2,
+      "queue_operation/dequeue": 2,
+      "queue_operation/enqueue": 2,
+      "queue_operation/remove": 2,
+      "reported_cost_snapshot": 2,
+      "system_event/away_summary": 2,
+      "system_event/bridge_status": 2,
+      "system_event/compact_boundary": 2,
+      "system_event/informational": 2,
+      "system_event/local_command": 2,
+      "system_event/permission_retry": 1,
+      "system_event/stop_hook_summary": 2,
+      "system_event/turn_duration": 2,
+      "tool_finished": 2,
+      "turn_interrupted": 1,
+      "user_interaction/prompt_submitted": 10
+    },
+    "role": "main"
+  }
+}
