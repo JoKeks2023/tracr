@@ -2,6 +2,8 @@
 
 Status: **Draft specification v0.2 (2026-09-28)**. **Entire capability: later phase (not MVP).** The research package does not cover this area in depth. This document scopes it conservatively and marks what needs its own research.
 
+**Implemented so far** (app: Setup → Repositories, read on demand, never stored): for each repository tracr has observed inside an approved repository folder, `CLAUDE.md` and `AGENTS.md` at the repository root (size, date, `@path` references), the number of records in `.claude/canon.md`, the server names in `.mcp.json`, and the first two diagnostics of §4 plus "no instruction file". It works without an approved Claude folder; only the plans (count, size, date) come from there. The rest of this document is still a proposal. Records: [T-0027](tasks/T-0027_setup-inspector/04_impl_report.md), [T-0034](tasks/T-0034_followups/04_impl_report.md).
+
 ## 1. Idea
 
 tracr already observes which projects, repositories, worktrees and agents are in use. It could also report whether a project is **prepared for work with multiple coding agents**: whether agents receive consistent instructions, whether integrations tracr relies on (hooks, issue mappings) are configured, and whether handoff material exists.
