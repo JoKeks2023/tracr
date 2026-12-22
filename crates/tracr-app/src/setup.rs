@@ -206,7 +206,10 @@ pub fn inspect(repo: &Path) -> ProjectSetup {
                             .any(|r| r.trim_start_matches("./") == to)
                     })
             };
-            if !refers("CLAUDE.md", "AGENTS.md") && !refers("AGENTS.md", "CLAUDE.md") {
+            // One may be a link to the other: then both are the same text.
+            let real = |name: &str| fs::canonicalize(repo.join(name)).ok();
+            let same = real("CLAUDE.md").is_some_and(|c| real("AGENTS.md") == Some(c));
+            if !same && !refers("CLAUDE.md", "AGENTS.md") && !refers("AGENTS.md", "CLAUDE.md") {
                 findings.push(SetupFinding {
                     rule: "setup.instructions_unlinked@1",
                     severity: "warning",
@@ -320,6 +323,16 @@ mod tests {
         fs::write(repo.join("CLAUDE.md"), "Read @AGENTS.md first.").unwrap();
         let rules: Vec<&str> = inspect(repo).findings.iter().map(|f| f.rule).collect();
         assert!(rules.is_empty(), "{rules:?}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_between_the_instruction_files_is_no_finding() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let repo = dir.path();
+        fs::write(repo.join("CLAUDE.md"), "Rules here.").unwrap();
+        std::os::unix::fs::symlink("CLAUDE.md", repo.join("AGENTS.md")).unwrap();
+        assert_eq!(inspect(repo).findings, []);
     }
 
     #[test]
