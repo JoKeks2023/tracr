@@ -29,4 +29,5 @@ The session sheet could only accept a suggested issue key. It now binds the sess
 - `changeBinding` run in Node against a stand-in for the backend's rules, with each step refused or stored with an error: 8 cases as expected, never two open bindings. Not kept in the repository, which has no UI test setup.
 - Demo app on invented data, driven by a script in its page (German, dark): bind to a free label, change from its start, bind the repository with the warning and the conflict note, end one, accept a suggestion on a bound session; nothing overflows.
 - German texts now say "Zuordnung" throughout; "Bindung" and "gebunden" are gone.
-- **Not verified:** the sheet in the light theme and in English, a real ledger, the error paths in the app.
+- The same sheet in English with light styles, with a long label: it is cut with the full text in the tooltip, nothing overflows.
+- **Not verified:** a real ledger, the error paths in the app.
