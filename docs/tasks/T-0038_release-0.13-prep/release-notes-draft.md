@@ -51,5 +51,5 @@ Pre-release. macOS (Apple Silicon and Intel).
 - An issue key is a plain label. It is not linked to GitHub or Huly. [T-0023]
 - Bindings move your work time, not the agents' tokens and cost in Projects. [T-0023]
 - Session search looks at metadata only, because tracr does not store prompts or answers. Sessions without a price never match a cost filter. [T-0024]
-- Compactions are counted only for Claude Code 2.1.231 to 2.1.281. Sessions from other versions show no compaction note, even if there were compactions. [T-0026; `manifest.rs`]
+- Compactions are counted only for Claude Code 2.1.231 to 2.1.281 and 2.1.316 to 2.1.355. Sessions from other versions show no compaction note, even if there were compactions. The same holds for sessions of 2.1.316 to 2.1.355 that an earlier tracr version already imported. [T-0026, T-0041; `manifest.rs`]
 - Reasons for recording gaps are still shown in English. [T-0034]
