@@ -491,7 +491,7 @@ export function App() {
                   <dt>{t("factTokens")}</dt>
                 </div>
               </dl>
-              <Timeline day={view} selected={selected} onSelect={setSelected} onAtom={openAtom} />
+              <Timeline day={view} selected={selected} onSelect={(id) => (setSelected(id), loadTargets())} onAtom={openAtom} />
             </div>
           </div>
         )}
