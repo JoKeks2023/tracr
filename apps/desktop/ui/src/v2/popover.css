@@ -70,7 +70,6 @@ html.tray, html.tray body, html.tray #root { background: transparent; height: au
 
 /* Footer: timer, open, more. */
 .pv-foot { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); padding: 8px 10px 10px; }
-.pv-running { color: var(--acc); }
 .pv-menuwrap { position: relative; }
 .pv-menu {
   position: absolute; right: 0; bottom: 30px; min-width: 180px; padding: 4px; display: flex; flex-direction: column;
@@ -105,6 +104,7 @@ html.tray, html.tray body, html.tray #root { background: transparent; height: au
 .pv-foot .btn.p { background: var(--acc); border-color: var(--acc); color: var(--acc-ink); }
 .pv-foot .btn.p:hover { filter: brightness(1.08); }
 .pv-foot .btn:not(.p) { background: var(--hover); border-color: transparent; color: var(--tx); }
+.pv-foot .btn.pv-running:not(.p) { color: var(--acc); }
 @media (prefers-color-scheme: light) {
   .pv-foot .btn.p:hover { filter: brightness(0.94); }
   .pv-menu { box-shadow: var(--shadow-lg); }
