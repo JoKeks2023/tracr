@@ -1,14 +1,16 @@
 name: ci
 
+# A branch with a pull request is checked once, not again for its push.
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
 # A new push to a pull request cancels its running checks; pushes to
-# branches always run to the end.
+# main always run to the end.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
