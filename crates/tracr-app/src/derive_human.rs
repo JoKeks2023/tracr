@@ -453,37 +453,34 @@ pub fn derive(
         .collect();
     let atoms = count(&candidates, &manual, &corrections);
     let git = GitMap::load(ledger)?;
-    let config = crate::bindings::read_config(ledger)?;
-    let mut cuts: Vec<i64> = config
-        .bindings
-        .iter()
-        .flat_map(|b| std::iter::once(b.valid_from).chain(b.valid_to))
-        .collect();
-    cuts.sort_unstable();
-    cuts.dedup();
-    let bindings = Bindings {
-        config,
+    let sources = Sources {
+        agents,
+        git: &git,
+        bindings: crate::bindings::read_config(ledger)?,
         native: w.session_native_ids()?,
-        cuts,
     };
     for atom in &atoms {
         let piece = Piece::from_atom(atom);
         for day_piece in split_by_day(&piece.cand, zone) {
-            // Work with an engaged session is also cut where a binding starts
-            // or ends, so a binding applies from its exact time on.
-            let parts =
-                if day_piece.engaged.is_some() && matches!(day_piece.status, WorkStatus::Work(_)) {
-                    split_at(&day_piece, &bindings.cuts, "binding_boundary")
-                } else {
-                    vec![day_piece]
-                };
+            // Work with an engaged session is also cut where a binding of that
+            // session or its repository starts or ends, so a binding applies
+            // from its exact time on. Other bindings leave the piece alone: a
+            // cut changes the fingerprint of a reviewed day.
+            let whole = (day_piece.start.0, day_piece.end.0);
+            let parts = match (&day_piece.engaged, day_piece.status) {
+                (Some(session), WorkStatus::Work(_)) => {
+                    let cuts = sources.binding_cuts(session, whole);
+                    split_at(&day_piece, &cuts, "binding_boundary")
+                }
+                _ => vec![day_piece],
+            };
             for part in parts {
                 let p = Piece {
                     cand: part,
                     ..piece.clone()
                 };
                 let id = write_atom(w, &p, zone, &rule_ref, &run_id, agents)?;
-                attribute_atom(w, &p, &id, &run_id, agents, &git, &bindings)?;
+                attribute_atom(w, &p, &id, &run_id, &sources, whole)?;
                 report.atoms += 1;
             }
         }
@@ -526,12 +523,73 @@ fn split_by_day(c: &Candidate, zone: &ReportingZone) -> Vec<Candidate> {
     out
 }
 
-/// The user's bindings and the native IDs they name sessions by.
-struct Bindings {
-    config: crate::bindings::BindingConfig,
+/// What attribution reads: git context, the user's bindings and the native
+/// IDs they name sessions by.
+struct Sources<'a> {
+    agents: &'a AgentContext,
+    git: &'a GitMap,
+    bindings: crate::bindings::BindingConfig,
     native: std::collections::HashMap<String, String>,
-    /// Every binding start and end, sorted.
-    cuts: Vec<i64>,
+}
+
+/// Git context of a session's instants in a time range.
+#[derive(Default)]
+struct InstantGit {
+    instants: usize,
+    repos: BTreeSet<String>,
+    worktrees: BTreeSet<String>,
+    unresolved: usize,
+}
+
+impl Sources<'_> {
+    fn instant_git(&self, session: &str, (start, end): (i64, i64)) -> InstantGit {
+        let mut out = InstantGit::default();
+        for (s, at, cwd) in &self.agents.instant_cwds {
+            if s != session || *at < start || *at > end {
+                continue;
+            }
+            out.instants += 1;
+            match cwd.as_deref().and_then(|d| self.git.resolve(d, *at)) {
+                Some(g) => {
+                    out.repos.extend(g.repository_key.clone());
+                    out.worktrees.extend(g.toplevel.clone());
+                }
+                None => out.unresolved += 1,
+            }
+        }
+        out
+    }
+
+    /// What a binding can name to apply to this session's time.
+    fn subjects(&self, session: &str, repos: &BTreeSet<String>) -> Vec<crate::bindings::Subject> {
+        let mut out: Vec<_> = repos
+            .iter()
+            .map(|r| crate::bindings::Subject::Repository(r.clone()))
+            .collect();
+        if let Some(native) = self.native.get(session) {
+            out.push(crate::bindings::Subject::Session(native.clone()));
+        }
+        out
+    }
+
+    /// Starts and ends of the bindings of `session` or its repositories in
+    /// `range`, sorted.
+    fn binding_cuts(&self, session: &str, range: (i64, i64)) -> Vec<i64> {
+        if self.bindings.bindings.is_empty() {
+            return Vec::new();
+        }
+        let subjects = self.subjects(session, &self.instant_git(session, range).repos);
+        let mut cuts: Vec<i64> = self
+            .bindings
+            .bindings
+            .iter()
+            .filter(|b| subjects.contains(&b.subject))
+            .flat_map(|b| std::iter::once(b.valid_from).chain(b.valid_to))
+            .collect();
+        cuts.sort_unstable();
+        cuts.dedup();
+        cuts
+    }
 }
 
 /// Splits a candidate at the given instants (sorted) inside it.
@@ -567,15 +625,15 @@ fn split_at(c: &Candidate, cuts: &[i64], boundary: &'static str) -> Vec<Candidat
 /// (correction, manual entry), then a binding of the engaged session or its
 /// repository, then the structural levels from the event-time context of the
 /// engaged session's instants. Report target: explicit > binding >
-/// repository > worktree > unattributed.
+/// repository > worktree > unattributed. `whole` is the piece before it was
+/// cut at binding boundaries.
 fn attribute_atom(
     w: &DerivedWriter<'_>,
     p: &Piece,
     atom_id: &str,
     run_id: &str,
-    agents: &AgentContext,
-    git: &GitMap,
-    bindings: &Bindings,
+    sources: &Sources<'_>,
+    whole: (i64, i64),
 ) -> Result<()> {
     let c = &p.cand;
     if !matches!(c.status, WorkStatus::Work(_)) {
@@ -642,34 +700,24 @@ fn attribute_atom(
         }
         return Ok(());
     };
-    let mut repos: BTreeSet<String> = BTreeSet::new();
-    let mut worktrees: BTreeSet<String> = BTreeSet::new();
-    let mut unresolved = 0;
-    for (s, at, cwd) in &agents.instant_cwds {
-        if s != session || *at < c.start.0 || *at > c.end.0 {
-            continue;
-        }
-        match cwd.as_deref().and_then(|d| git.resolve(d, *at)) {
-            Some(g) => {
-                repos.extend(g.repository_key.clone());
-                worktrees.extend(g.toplevel.clone());
-            }
-            None => unresolved += 1,
-        }
+    let mut found = sources.instant_git(session, (c.start.0, c.end.0));
+    if found.instants == 0 {
+        // A part cut out between two prompts has the context of its piece.
+        found = sources.instant_git(session, whole);
     }
+    let InstantGit {
+        repos,
+        worktrees,
+        unresolved,
+        ..
+    } = found;
     let evidence = (unresolved > 0).then(|| format!("{unresolved} instant(s) without git context"));
     let state = |n: usize| if n == 1 { "confirmed" } else { "conflicting" };
     let json = |set: &BTreeSet<String>| serde_json::to_string(set).expect("json");
     // Level 3: bindings of the engaged session or its repository, valid at the
     // piece's start. Different targets disagree: conflicting (OQ-P-20).
-    let mut subjects: Vec<crate::bindings::Subject> = repos
-        .iter()
-        .map(|r| crate::bindings::Subject::Repository(r.clone()))
-        .collect();
-    if let Some(native) = bindings.native.get(session) {
-        subjects.push(crate::bindings::Subject::Session(native.clone()));
-    }
-    let bound = bindings.config.active_at(&subjects, c.start.0);
+    let subjects = sources.subjects(session, &repos);
+    let bound = sources.bindings.active_at(&subjects, c.start.0);
     let bound_targets: BTreeSet<String> = bound.iter().map(|b| b.target.clone()).collect();
     let report = if explicit_any {
         "explicit"

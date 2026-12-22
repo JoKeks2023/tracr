@@ -305,3 +305,47 @@ fn a_binding_that_starts_later_leaves_earlier_time_alone() {
     // A binding in the future is refused.
     assert!(s.op(bind(session(), "other:TRACR-13", "10:00")).is_err());
 }
+
+#[test]
+fn another_sessions_binding_does_not_cut_this_time() {
+    let mut s = setup();
+    s.clock.set(at("09:30"));
+    s.c.review(DAY, None).unwrap();
+    // A binding of a session that has nothing to do with this work starts
+    // and ends in the middle of it.
+    let other = Subject::Session("bbbbbbbb-2222-4222-8222-222222222222".into());
+    let id = s.op(bind(other, "other:TRACR-99", "09:03")).unwrap();
+    s.op(BindingOp::End {
+        id,
+        at: Some(at("09:04").0),
+    })
+    .unwrap();
+    let v = s.view();
+    let w = work(&v);
+    assert_eq!(w.len(), 1, "{w:?}");
+    assert_eq!((w[0].0, w[0].1), (0, 10));
+    assert!(
+        v.discrepancy.is_none(),
+        "nothing about the reviewed day changed"
+    );
+}
+
+#[test]
+fn a_part_between_two_prompts_keeps_the_repository() {
+    let mut s = setup();
+    s.clock.set(at("09:30"));
+    // Ended at 09:03 and bound again at 09:04: 09:03-09:04 has no prompt.
+    let id = s.op(bind(session(), "other:TRACR-12", "09:00")).unwrap();
+    s.op(BindingOp::End {
+        id,
+        at: Some(at("09:03").0),
+    })
+    .unwrap();
+    s.op(bind(session(), "other:TRACR-12", "09:04")).unwrap();
+    let w = work(&s.view());
+    let levels: Vec<(i64, i64, &str)> = w.iter().map(|x| (x.0, x.1, x.2.as_str())).collect();
+    assert_eq!(
+        levels,
+        [(0, 3, "binding"), (3, 4, "repository"), (4, 10, "binding")]
+    );
+}
