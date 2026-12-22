@@ -1,6 +1,6 @@
 # tracr 0.13.0: draft release notes
 
-**Draft. The release is not approved.** Range: `v0.12.0` (`50a3479`, 2026-11-05) to `9800a52`. `origin/main` is at `95b1066`; lines marked **(pending)** exist only on `t-0034-followups` and drop out if that branch is not merged.
+**Draft. The release is not approved.** Range: `v0.12.0` (`50a3479`, 2026-11-05) to `9800a52`. `origin/main` is at `95b1066`; lines marked **(pending)** exist only on `t-integration-0.13` (which contains `t-0034-followups`) and drop out if it is not merged.
 
 Earlier releases used GitHub's generated list only (0.9.0 had a short text above it). The text below goes above that list. The sources in square brackets are for review; remove them before publishing.
 
@@ -11,7 +11,7 @@ Pre-release. macOS (Apple Silicon and Intel).
 ## New
 
 - **Session search.** The new *Sessions* area finds the sessions of a day, week or month by name, folder, branch, repository or ID. Dropdowns filter by provider, project, branch, model, tool, target, subagents and minimum estimated cost. [`0a46736`, `5498106`; T-0024, T-0030]
-- **Issue suggestions from branch names.** If a session's branch contains an issue key (`tracr-12-checkout`), its sheet suggests `TRACR-12`. A suggestion counts for nothing until you choose *Bind*. *Not this* rejects it, and it is not suggested again for that session. [`fb340b2`, `52d0501`, `8523bd8`; T-0023]
+- **Issue suggestions from branch names.** If a session's branch contains an issue key (`tracr-12-checkout`), its sheet suggests `TRACR-12`. A suggestion counts for nothing until you choose *Bind*. *Not this* rejects it, and it is not suggested again for that session unless you take the rejection back under Settings → Projects **(pending)**. [`fb340b2`, `52d0501`, `8523bd8`, `afb2b78`; T-0023, T-0035]
 - **Bindings.** Binding a session puts your work time in it on that issue, from the session's first activity on. It never changes how much time is counted, and your own corrections and manual entries win over it. Settings → Projects lists the bindings and rejected suggestions; *End* stops a binding from now on and keeps earlier time bound. [`fb340b2`, `5498106`, `f1c3802`; T-0023, T-0030, T-0033]
 - **Setup → Repositories.** For repositories inside the folders you approved: size, date and `@path` references of `CLAUDE.md` and `AGENTS.md`, the number of canon records, and the names of the project's MCP servers. It warns about references to missing files and about instruction files that do not refer to each other. Plans appear as number, size and date only. [`e7ed37f`, `5498106`, `f1c3802`; T-0027, T-0030]
   - Works without an approved Claude folder. **(pending)** [`416f527`; T-0034]
@@ -34,6 +34,7 @@ Pre-release. macOS (Apple Silicon and Intel).
 - Sections shorter than half a minute show "<1m" instead of "0m". [`255930e`]
 - The review sheet shows "unattributed", "conflicting" and "ambiguous" in the app's language. [`255930e`]
 - German: timeline tooltips, device and recording states and the day's quality notices were in English. **(pending)** [`416f527`; T-0034]
+- Light theme: notes, warning chips, input fields, timeline lanes and trace marks have enough contrast. **(pending)** [`746c80b`; T-0037]
 - "Einstellungen" no longer touches the edges of the sidebar. **(pending)** [`416f527`; T-0034]
 
 ## Before you update
@@ -43,7 +44,7 @@ Pre-release. macOS (Apple Silicon and Intel).
 
 ## Known limits
 
-- The app can bind a session only to a suggested issue key. Binding a session to any other target, or a whole repository, has no screen yet. A rejected suggestion cannot be brought back in the app. [T-0030; `SessionSheet.tsx`]
+- The app can bind a session only to a suggested issue key. Binding a session to any other target, or a whole repository, has no screen yet. [T-0030; `SessionSheet.tsx`]
 - An issue key is a plain label. It is not linked to GitHub or Huly. [T-0023]
 - Bindings move your work time, not the agents' tokens and cost in Projects. [T-0023]
 - Session search looks at metadata only, because tracr does not store prompts or answers. Sessions without a price never match a cost filter. [T-0024]

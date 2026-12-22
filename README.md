@@ -176,7 +176,7 @@ The **desktop app** (Tauri 2, React) shows the Day view with the timeline, agent
 
 New since 0.12.0, not in a release yet:
 - **Session search** (Sessions): find the sessions of a day, week or month by name, folder, branch, repository or ID, and filter by provider, project, branch, model, tool, target, subagents and minimum estimated cost. It searches metadata only; there is no full-text search.
-- **Suggestions and bindings:** an issue key in a session's branch name (`tracr-12-checkout`) is suggested in the session's sheet. *Bind* puts your work time in that session on the issue; *Not this* rejects the suggestion for that session for good. A binding never changes how much time is counted. You end it under Settings → Projects; time before the end stays bound.
+- **Suggestions and bindings:** an issue key in a session's branch name (`tracr-12-checkout`) is suggested in the session's sheet. *Bind* puts your work time in that session on the issue; *Not this* rejects the suggestion for that session until you take the rejection back. A binding never changes how much time is counted. You end it under Settings → Projects; time before the end stays bound.
 - **Setup → Repositories:** which agent instruction files your repositories have, and what looks wrong with them.
 
 To run the desktop app from source:
