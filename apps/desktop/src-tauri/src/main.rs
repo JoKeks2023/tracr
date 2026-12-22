@@ -10,6 +10,7 @@
 
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
@@ -42,7 +43,14 @@ fn german() -> bool {
 struct Ctx {
     data_dir: Option<PathBuf>,
     from_env: bool,
+    /// Locked only to look at or swap the value: the main thread takes it for
+    /// the menu, so nobody may start or stop a runtime while holding it
+    /// (T-0047: the window froze for the whole first import).
     runtime: Mutex<Option<Runtime>>,
+    /// Held while the collector is started, stopped or restarted.
+    lifecycle: Mutex<()>,
+    /// The collector is being started, which can include a migration.
+    starting: AtomicBool,
     /// Why the collector is not running here (e.g. `tracr run` holds the lock).
     runtime_error: Mutex<Option<String>>,
 }
@@ -78,11 +86,14 @@ impl Ctx {
         change: impl FnOnce(&mut App) -> anyhow::Result<()>,
     ) -> Result<(), String> {
         let dir = self.dir()?;
+        let _one = self.lifecycle.lock().expect("lifecycle lock");
+        self.starting.store(true, Ordering::SeqCst);
         self.stop_runtime(reason);
         let result = App::open_writer(&dir, Box::new(SystemClock))
             .map(|app| app.with_client(CLIENT))
             .and_then(|mut app| change(&mut app));
         self.start_runtime();
+        self.starting.store(false, Ordering::SeqCst);
         result.map_err(err)
     }
 
@@ -94,19 +105,27 @@ impl Ctx {
             .unwrap_or_default()
     }
 
-    /// Starts the collector if there is something to collect.
+    /// Starts the collector unless it runs. Can take a while: never call this
+    /// on the main thread.
+    fn ensure_runtime(&self) {
+        let _one = self.lifecycle.lock().expect("lifecycle lock");
+        self.starting.store(true, Ordering::SeqCst);
+        self.start_runtime();
+        self.starting.store(false, Ordering::SeqCst);
+    }
+
+    /// Starts the collector if there is something to collect. The caller holds `lifecycle`.
     fn start_runtime(&self) {
         let Ok(dir) = self.dir() else { return };
         if self.approved_roots().is_empty() {
             return;
         }
-        let mut slot = self.runtime.lock().expect("runtime lock");
-        if slot.is_some() {
+        if self.runtime.lock().expect("runtime lock").is_some() {
             return;
         }
         match Runtime::start(&dir, CLIENT) {
             Ok(rt) => {
-                *slot = Some(rt);
+                *self.runtime.lock().expect("runtime lock") = Some(rt);
                 *self.runtime_error.lock().expect("error lock") = None;
             }
             Err(e) => *self.runtime_error.lock().expect("error lock") = Some(format!("{e:#}")),
@@ -114,7 +133,9 @@ impl Ctx {
     }
 
     fn stop_runtime(&self, reason: &str) {
-        if let Some(rt) = self.runtime.lock().expect("runtime lock").take() {
+        // A statement of its own: in `if let` the lock would be held until `stop` returns.
+        let running = self.runtime.lock().expect("runtime lock").take();
+        if let Some(rt) = running {
             rt.stop(reason);
         }
     }
@@ -192,6 +213,7 @@ async fn status(ctx: tauri::State<'_, Ctx>) -> Result<Status, String> {
         .and_then(|r| r.last_heartbeat)
         .is_some_and(|t| now - t > 3 * 60_000);
     let collector = match (&runtime, &error) {
+        _ if ctx.starting.load(Ordering::SeqCst) => "starting",
         (Some(r), _) if r.collecting && stalled => "stalled",
         (Some(r), _) if r.collecting => "collecting",
         (_, Some(e)) if e.contains("another tracr process") => "elsewhere",
@@ -668,6 +690,10 @@ async fn sessions(
 /// running collector (it holds the writer lock).
 #[tauri::command]
 async fn refresh(ctx: tauri::State<'_, Ctx>) -> Result<Refreshed, String> {
+    // Not running, for example after an error: try again.
+    if ctx.runtime.lock().expect("runtime lock").is_none() {
+        ctx.ensure_runtime();
+    }
     let handle = ctx
         .runtime
         .lock()
@@ -1535,6 +1561,9 @@ fn main() {
         from_env: env_dir.is_some(),
         data_dir: env_dir.or_else(default_data_dir),
         runtime: Mutex::new(None),
+        lifecycle: Mutex::new(()),
+        // The first start follows at once, on a thread of its own (`setup`).
+        starting: AtomicBool::new(true),
         runtime_error: Mutex::new(None),
     };
     let app = tauri::Builder::default()
@@ -1588,7 +1617,12 @@ fn main() {
         ])
         .on_menu_event(|app, event| on_app_menu(app, event.id().as_ref()))
         .setup(|app| {
-            app.state::<Ctx>().start_runtime();
+            // Not here on the main thread: a migration would hold up the window.
+            let starter = app.handle().clone();
+            std::thread::spawn(move || {
+                starter.state::<Ctx>().ensure_runtime();
+                refresh_tray(&starter);
+            });
             // Opened at login: keep collecting, but leave the window closed.
             if std::env::args().any(|a| a == "--background")
                 && let Some(w) = app.get_webview_window("main")

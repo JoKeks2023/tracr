@@ -44,6 +44,8 @@ Pre-release. macOS (Apple Silicon and Intel).
 - Agent usage could be counted twice, or a session lose its prompts and usage, until the next full rebuild: when one request appeared in two sessions, or when a Codex thread started by another thread grew. [T-0036, T-0039]
 
 - A backup that was interrupted during an update had the name of a finished one. [T-0042]
+- The window froze when you approved a folder while tracr was still reading your history for the first time. **(pending)** [T-0047]
+- The app no longer asks for a terminal command when days are missing: it shows how far it is, and a button if it needs you. **(pending)** [T-0047]
 - After an update, the window says that it is updating your data. It showed a technical error until that was done. **(pending)** [T-0046]
 
 ## Before you update

@@ -292,6 +292,8 @@ export interface RuntimeStatus {
   last_rebuild: number | null;
   last_error: string | null;
   sensor: string;
+  /** The file an import is at and how many there are, while one runs. */
+  import: [number, number] | null;
 }
 
 export interface Status {
@@ -309,7 +311,7 @@ export interface Status {
   timezone_chosen: boolean;
   system_timezone: string | null;
   reviewed_days: number;
-  collector: "collecting" | "stalled" | "elsewhere" | "stopped" | "not_configured";
+  collector: "starting" | "collecting" | "stalled" | "elsewhere" | "stopped" | "not_configured";
   collector_detail: string | null;
   runtime: RuntimeStatus | null;
   running_timer: ManualEntryInfo | null;

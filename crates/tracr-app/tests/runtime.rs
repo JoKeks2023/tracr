@@ -733,3 +733,45 @@ fn review_freezes_the_day_and_differences_show_as_discrepancies() {
         "the break of r2 is exported as non-work"
     );
 }
+
+/// Adding a folder stops the collector first. That must not wait for the whole
+/// first import, and nothing may be lost by stopping it (T-0047).
+#[test]
+fn a_stopped_import_and_rebuild_go_on_at_the_next_start() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let (_dir, data, root, _) = setup();
+    for i in 0..20 {
+        let id = format!("cccccccc-0000-4000-8000-{i:012}");
+        let mut s = ClaudeSession::new(&id);
+        let lines = [s.prompt("10:00"), s.assistant("10:01", &format!("c{i}"), 1)];
+        write_lines(&transcript(&root, &id), &lines);
+    }
+    let days = || tracr_app::Reader::open(&data).unwrap().days();
+    let begin = |flag: &Arc<AtomicBool>| {
+        let app = App::open_writer(&data, Box::new(SystemClock)).unwrap();
+        Collector::begin(app.cancel_with(flag.clone()), "test", true).unwrap()
+    };
+
+    let stop = Arc::new(AtomicBool::new(true));
+    let mut c = begin(&stop);
+    assert_eq!(c.reconcile_all(IngestTrigger::Startup).unwrap(), 0);
+    assert!(c.status_handle().lock().unwrap().import.is_none());
+    // Not finished is an error, and nothing is installed.
+    assert!(c.rebuild().is_err());
+    assert!(days().is_err());
+    c.end("stopped").unwrap();
+
+    let go = Arc::new(AtomicBool::new(false));
+    let mut c = begin(&go);
+    assert!(c.reconcile_all(IngestTrigger::Startup).unwrap() >= 42);
+    assert_eq!(c.rebuild().unwrap(), 21);
+    // A later full rebuild that is stopped leaves the finished days alone.
+    go.store(true, Ordering::SeqCst);
+    c.end("done").unwrap();
+    let mut app = App::open_writer(&data, Box::new(SystemClock))
+        .unwrap()
+        .cancel_with(go);
+    assert!(app.rebuild().is_err());
+    assert_eq!(days().unwrap().days.len(), 1);
+}
