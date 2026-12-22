@@ -4,7 +4,7 @@ import { tildify } from "../format";
 import { locale, t } from "../i18n";
 import { RootsPicker } from "../RootsPicker";
 import { targetName } from "../SessionSheet";
-import type { AutostartView, BindingConfig, BindingSubject, CostAlertPrefs, HooksView, Limits, ProjectOp, ProjectsView, Status, TargetOption } from "../types";
+import type { AutostartView, BindingConfig, BindingOp, BindingSubject, CostAlertPrefs, HooksView, Limits, ProjectOp, ProjectsView, Status, TargetOption } from "../types";
 import { useQuotaPrefs } from "./quota";
 import { Panel } from "./ui";
 
@@ -210,7 +210,7 @@ function ProjectsPane({ onChanged }: { onChanged: (text: string, error?: boolean
 /**
  * Bindings (TRACR-40): what a session or repository is for, and the
  * suggestions you rejected. Ending a binding keeps it in the ledger; it just
- * stops applying from now on.
+ * stops applying from now on. A rejection you take back is kept the same way.
  */
 function BindingsPanel({ view, onChanged }: { view: ProjectsView; onChanged: (text: string, error?: boolean) => void }) {
   const [config, setConfig] = useState<BindingConfig | null>(null);
@@ -232,12 +232,13 @@ function BindingsPanel({ view, onChanged }: { view: ProjectsView; onChanged: (te
   // An end is never in the future, so a binding with one is over.
   const active = config.bindings.filter((b) => b.valid_to === undefined || b.valid_to === null);
   const ended = config.bindings.length - active.length;
-  const end = async (id: string, name: string) => {
+  const rejected = config.rejected.filter((r) => r.taken_back_at === undefined || r.taken_back_at === null);
+  const run = async (op: BindingOp, done: string) => {
     setBusy(true);
     try {
-      await api.bindingOp({ op: "end", id, at: null });
+      await api.bindingOp(op);
       load();
-      onChanged(t("bindingEnded", { name }));
+      onChanged(done);
     } catch (e) {
       onChanged(errorText(e), true);
     } finally {
@@ -260,7 +261,7 @@ function BindingsPanel({ view, onChanged }: { view: ProjectsView; onChanged: (te
                     {subjectName(b.subject)} → <b>{name}</b> <span className="vnote">{t("bindingSince", { date: date(b.valid_from) })}</span>
                   </span>
                   <span className="acts">
-                    <button className="btn s" disabled={busy} onClick={() => void end(b.id, name)}>{t("bindingEnd")}</button>
+                    <button className="btn s" disabled={busy} onClick={() => void run({ op: "end", id: b.id, at: null }, t("bindingEnded", { name }))}>{t("bindingEnd")}</button>
                   </span>
                 </li>
               );
@@ -269,17 +270,23 @@ function BindingsPanel({ view, onChanged }: { view: ProjectsView; onChanged: (te
         )}
         {ended > 0 && <p className="vnote">{t("bindingsEndedN", { n: ended })}</p>}
       </Panel>
-      {config.rejected.length > 0 && (
-        <Panel title={t("rejectedTitle")} aside={String(config.rejected.length)}>
+      {rejected.length > 0 && (
+        <Panel title={t("rejectedTitle")} aside={String(rejected.length)}>
           <p className="vnote">{t("rejectedNote")}</p>
           <ul className="rlist">
-            {config.rejected.map((r, i) => (
-              <li key={i}>
-                <span className="path">
-                  {subjectName(r.subject)} → {targetName(r.target, targets)} <span className="vnote">{date(r.at)}</span>
-                </span>
-              </li>
-            ))}
+            {rejected.map((r) => {
+              const name = targetName(r.target, targets);
+              return (
+                <li key={`${r.subject.kind}:${r.subject.id}:${r.target}`}>
+                  <span className="path">
+                    {subjectName(r.subject)} → {name} <span className="vnote">{date(r.at)}</span>
+                  </span>
+                  <span className="acts">
+                    <button className="btn s" disabled={busy} onClick={() => void run({ op: "unreject", subject: r.subject, target: r.target }, t("rejectedTakenBack", { name }))}>{t("rejectedTakeBack")}</button>
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </Panel>
       )}
