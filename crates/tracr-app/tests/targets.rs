@@ -122,12 +122,10 @@ impl Setup {
     }
 }
 
+#[track_caller]
 fn row<'a>(v: &'a TargetOverview, key: &str) -> &'a TargetEntry {
-    let keys: Vec<&str> = v.entries.iter().map(|e| e.key.as_str()).collect();
-    v.entries
-        .iter()
-        .find(|e| e.key == key)
-        .unwrap_or_else(|| panic!("{key} in {keys:?}"))
+    let found = v.entries.iter().find(|e| e.key == key);
+    found.expect("a row for this target")
 }
 
 #[test]
