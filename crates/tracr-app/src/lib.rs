@@ -26,6 +26,7 @@ pub mod review;
 pub mod runtime;
 pub mod search;
 pub mod setup;
+pub mod targets;
 pub mod trace;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -827,6 +828,17 @@ impl Reader {
             &list,
             &projects::read_config(&self.conn)?,
         ))
+    }
+
+    /// What agents did and cost per target in a range of days (T-0045).
+    pub fn target_overview(&self, from: &str, to: &str) -> Result<targets::TargetOverview> {
+        targets::overview(
+            &self.derived()?,
+            &self.sessions(from, to)?,
+            self.range_bounds(from, to)?,
+            &bindings::read_config(&self.conn)?,
+            &projects::read_config(&self.conn)?,
+        )
     }
 
     /// The folder name of a session by Claude's own session id (for hook notifications).

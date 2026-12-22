@@ -59,6 +59,9 @@ INTERACTIVE = {"cli"}
 IGNORED = {
     "attachment", "last-prompt", "ai-title", "summary", "mode", "permission-mode", "atis-latch",
     "agent-name", "agent-setting", "file-history-snapshot", "file-history-delta", "bridge-session",
+    "api-request", "api-request-blob", "api-request-shape", "frame-link", "fork-context-ref", "tools-used",
+    "api-request-route", "artifact-autoreact-ledger", "artifact-comment-monitor", "call-started",
+    "custom-title", "data-flow-incomplete", "data-flow-records", "derived-from", "session-owner",
 }
 KNOWN = {"user", "assistant", "system", "cost-state", "pr-link", "continued-in", "relocated", "worktree-state", "queue-operation"}
 

@@ -65,8 +65,13 @@ impl Binding {
         self.valid_from <= at && self.valid_to.is_none_or(|to| at < to)
     }
 
+    /// Valid at some time in `[start, end)`. One ended at its own start
+    /// never applied (a binding changed or ended "from its start").
     pub fn overlaps(&self, start: i64, end: i64) -> bool {
-        self.valid_from < end && self.valid_to.is_none_or(|to| start < to)
+        self.valid_from < end
+            && self
+                .valid_to
+                .is_none_or(|to| start < to && self.valid_from < to)
     }
 }
 

@@ -1,17 +1,49 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errorText } from "../api";
 import { agentHint, agentSum, agentTime, ago, branchesN, sessionsN, compact, duration, estimate, modelName, providerName, sessionTokens, spanLabel } from "../format";
 import { t } from "../i18n";
 import { periodLabel, type Scope } from "../nav";
 import { SessionDetail } from "../SessionDetail";
 import { ContextView, ToolsView, TraceView, useTrace } from "../SessionInsights";
-import type { ProjectEntry, ProjectOverview, SessionDay, SessionList } from "../types";
+import type { CostView, ProjectEntry, ProjectOverview, SessionDay, SessionList, TargetEntry, TargetOverview, TargetSession } from "../types";
 import { Stat } from "./ui";
 
 const SCOPES: Scope[] = ["day", "week", "month"];
 const SCOPE_LABEL = { day: "scopeDay", week: "scopeWeek", month: "scopeMonth" } as const;
 
 type Tab = "overview" | "trace" | "context" | "tools";
+type View = "projects" | "targets";
+const KIND_LABEL = { project: "kindProject", category: "kindCategory", label: "kindLabel", repository: "kindRepository" } as const;
+
+/** A row of the list: a project or a target. */
+interface Row {
+  key: string;
+  title: string;
+  elapsed: number;
+  sum: number;
+  cost: CostView;
+  last_at: number | null;
+  session_ids: string[];
+  /** Also searched. */
+  words: string[];
+  project?: ProjectEntry;
+  target?: TargetEntry;
+}
+
+function targetTitle(e: TargetEntry): string {
+  if (e.kind === "conflicting") return t("targetConflicting");
+  if (e.kind === "unattributed") return t("targetUnattributed");
+  return e.label || t("targetDeleted");
+}
+
+const projectRow = (e: ProjectEntry): Row => ({
+  key: e.key, title: entryTitle(e), elapsed: e.elapsed_ms, sum: e.agent_ms, cost: e.cost, last_at: e.last_at,
+  session_ids: e.session_ids, words: [...e.repositories.map((r) => r.label), ...e.branches], project: e,
+});
+const targetRow = (e: TargetEntry): Row => ({
+  key: e.key, title: targetTitle(e), elapsed: e.elapsed_ms, sum: e.agent_ms, cost: e.cost, last_at: e.last_at,
+  session_ids: e.sessions.map((s) => s.session_id), words: [], target: e,
+});
 
 function entryTitle(e: ProjectEntry): string {
   return e.kind === "none" ? t("projectOther") : e.label;
@@ -50,7 +82,11 @@ function SessionPage({ s, list, onBack, backLabel }: { s: SessionDay; list: Sess
   );
 }
 
-/** Projects first: the list on the left, the project's sessions on the right. */
+/**
+ * Projects or targets on the left, the sessions of the chosen one on the
+ * right. Projects go by repository; targets follow the bindings (T-0045), so
+ * there a session can be in several rows, each with its part of the figures.
+ */
 export function Projects({
   from,
   to,
@@ -76,7 +112,9 @@ export function Projects({
   onShift: (dir: -1 | 1) => void;
   onError: (text: string) => void;
 }) {
+  const [view, setView] = useState<View>("projects");
   const [overview, setOverview] = useState<ProjectOverview | null>(null);
+  const [targets, setTargets] = useState<TargetOverview | null>(null);
   const [list, setList] = useState<SessionList | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [session, setSession] = useState<string | null>(null);
@@ -85,41 +123,54 @@ export function Projects({
 
   useEffect(() => {
     let live = true;
-    Promise.all([api.projectOverview(from, to), api.sessions(from, to)])
-      .then(([o, l]) => live && (setOverview(o), setList(l)))
+    Promise.all([api.projectOverview(from, to), api.targetOverview(from, to), api.sessions(from, to)])
+      .then(([o, g, l]) => live && (setOverview(o), setTargets(g), setList(l)))
       .catch((e) => live && onError(errorText(e)));
     return () => {
       live = false;
     };
   }, [from, to, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Arriving from a session card: open the project that holds it.
+  // Arriving from a session card: open the project that holds it, once, not again after every reload.
+  const focused = useRef<string | null>(null);
   useEffect(() => {
-    if (!focusSession || !overview) return;
+    if (!focusSession || !overview || focused.current === focusSession) return;
+    focused.current = focusSession;
     const e = overview.entries.find((x) => x.session_ids.includes(focusSession));
     if (e) {
+      setView("projects");
       setSel(e.key);
       setSession(focusSession);
     }
   }, [focusSession, overview]);
 
+  const rows = useMemo<Row[]>(
+    () => (view === "projects" ? (overview?.entries ?? []).map(projectRow) : (targets?.entries ?? []).map(targetRow)),
+    [view, overview, targets],
+  );
   const entries = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (overview?.entries ?? []).filter((e) => !q || [entryTitle(e), ...e.repositories.map((r) => r.label), ...e.branches].some((x) => x.toLowerCase().includes(q)));
-  }, [overview, query]);
-  const current = overview?.entries.find((e) => e.key === sel) ?? entries[0] ?? null;
-  const maxAgent = Math.max(1, ...entries.map((e) => e.elapsed_ms));
+    return rows.filter((e) => !q || [e.title, ...e.words].some((x) => x.toLowerCase().includes(q)));
+  }, [rows, query]);
+  const current = rows.find((e) => e.key === sel) ?? entries[0] ?? null;
+  const maxAgent = Math.max(1, ...entries.map((e) => e.elapsed));
   const sessions = useMemo(() => {
     if (!current || !list) return [];
     const ids = new Set(current.session_ids);
     return list.sessions.filter((s) => ids.has(s.session_id));
   }, [current, list]);
+  const parts = useMemo(() => new Map<string, TargetSession>((current?.target?.sessions ?? []).map((p) => [p.session_id, p])), [current]);
   const open = sessions.find((s) => s.session_id === session) ?? null;
 
   const picker = (
     <div className="pj-list-head">
       <h1>{t("projectsTitle")}</h1>
-      <input type="search" className="pj-search" placeholder={t("projectsSearch")} aria-label={t("projectsSearch")} value={query} onChange={(e) => setQuery(e.target.value)} />
+      <div className="seg" role="group" aria-label={t("viewAria")}>
+        {(["projects", "targets"] as const).map((v) => (
+          <button key={v} aria-pressed={view === v} onClick={() => (setView(v), setSel(null), setSession(null))}>{t(v === "projects" ? "projectsTitle" : "viewTargets")}</button>
+        ))}
+      </div>
+      <input type="search" className="pj-search" placeholder={t(view === "projects" ? "projectsSearch" : "targetsSearch")} aria-label={t(view === "projects" ? "projectsSearch" : "targetsSearch")} value={query} onChange={(e) => setQuery(e.target.value)} />
       <div className="seg" role="group" aria-label={t("scopeAria")}>
         {SCOPES.map((s) => (
           <button key={s} aria-pressed={scope === s} onClick={() => onScope(s)}>{t(SCOPE_LABEL[s])}</button>
@@ -141,20 +192,20 @@ export function Projects({
           {entries.map((e) => (
             <button key={e.key} className="pj-item" aria-current={current?.key === e.key ? "true" : undefined} onClick={() => (setSel(e.key), setSession(null))}>
               <span className="t">
-                <b>{entryTitle(e)}</b>
+                <b>{e.title}</b>
                 <span className="mono">{e.cost.amount_nano === null ? "—" : estimate(e.cost, overview!.pricing.currency)}</span>
               </span>
               <span className="m">
-                <span className="mono" title={agentHint({ elapsed: e.elapsed_ms, sum: e.agent_ms })}>{duration(e.elapsed_ms)}</span>
-                <span>{sessionsN(e.sessions)}</span>
+                <span className="mono" title={agentHint(e)}>{duration(e.elapsed)}</span>
+                <span>{sessionsN(e.session_ids.length)}</span>
                 <span>{e.last_at ? ago(e.last_at, now) : ""}</span>
               </span>
-              <span className="meter" aria-hidden><i style={{ width: `${Math.max(2, (e.elapsed_ms / maxAgent) * 100)}%` }} /></span>
+              <span className="meter" aria-hidden><i style={{ width: `${Math.max(2, (e.elapsed / maxAgent) * 100)}%` }} /></span>
             </button>
           ))}
           {overview && entries.length === 0 && (
             <div className="vempty" style={{ margin: "2rem 1rem" }}>
-              <h2>{t("projectsNone")}</h2>
+              <h2>{t(view === "projects" ? "projectsNone" : "targetsNone")}</h2>
               <p>{t("projectsNoneHint")}</p>
             </div>
           )}
@@ -164,25 +215,31 @@ export function Projects({
         {!current || !list || !overview ? (
           <div className="body" aria-busy={!overview} />
         ) : open ? (
-          <SessionPage s={open} list={list} onBack={() => setSession(null)} backLabel={entryTitle(current)} />
+          <SessionPage s={open} list={list} onBack={() => setSession(null)} backLabel={current.title} />
         ) : (
           <>
             <header className="pj-head">
-              <h2 className="pj-title">{entryTitle(current)}</h2>
+              <h2 className="pj-title">{current.title}</h2>
               <div className="chips">
-                {current.repositories.map((r) => (
+                {current.project?.repositories.map((r) => (
                   <span key={r.key} className="chip mono">{r.key}</span>
                 ))}
-                {current.branches.length > 0 && <span className="chip">{branchesN(current.branches.length)}</span>}
-                {current.providers.map((p) => (
+                {current.project && current.project.branches.length > 0 && <span className="chip">{branchesN(current.project.branches.length)}</span>}
+                {current.target && current.target.kind in KIND_LABEL && <span className="chip">{t(KIND_LABEL[current.target.kind as keyof typeof KIND_LABEL])}</span>}
+                {(current.project?.providers ?? [...new Set(sessions.map((s) => s.provider))]).map((p) => (
                   <span key={p} className="chip">{providerName(p)}</span>
                 ))}
               </div>
+              {current.target && (
+                <p className="vnote">
+                  {t(current.target.kind === "conflicting" ? "targetConflictingHint" : current.target.kind === "unattributed" ? "targetUnattributedHint" : "targetsNote")}
+                </p>
+              )}
             </header>
             <div className="body">
               <div className="stats">
-                <Stat label={t("statAgents")} value={duration(current.elapsed_ms)} note={agentSum({ elapsed: current.elapsed_ms, sum: current.agent_ms })} title={agentHint({ elapsed: current.elapsed_ms, sum: current.agent_ms })} />
-                <Stat label={t("statSessions")} value={String(current.sessions)} />
+                <Stat label={t("statAgents")} value={duration(current.elapsed)} note={agentSum(current)} title={agentHint(current)} />
+                <Stat label={t("statSessions")} value={String(current.session_ids.length)} />
                 <Stat label={t("statCost")} value={current.cost.amount_nano === null ? "—" : estimate(current.cost, overview.pricing.currency)} tone={current.cost.amount_nano === null ? "muted" : undefined} note={current.cost.amount_nano === null ? t("unpricedWord") : undefined} />
                 <Stat label={t("lastActive")} value={current.last_at ? ago(current.last_at, now) : "—"} />
               </div>
@@ -203,16 +260,20 @@ export function Projects({
                       const run = s.actors.flatMap((a) => a.segments);
                       const first = run.length ? Math.min(...run.map((g) => g.start)) : s.first_evidence_at;
                       const last = run.length ? Math.max(...run.map((g) => g.end)) : s.last_evidence_at;
+                      const part = parts.get(s.session_id);
+                      const time = part ? { elapsed: part.elapsed_ms, sum: part.agent_ms } : agentTime([s]);
+                      const cost = part?.cost ?? s.cost;
                       return (
                         <tr key={s.session_id} className="trow" tabIndex={0} onClick={() => setSession(s.session_id)} onKeyDown={(e) => e.key === "Enter" && setSession(s.session_id)}>
                           <td>
                             {s.label ?? t("noWorkingDir")} <span className="vnote mono">{s.git_branch ?? ""}</span>{" "}
                             <span className="vnote mono">{first && last ? spanLabel(first, last, list.timezone) : ""}</span>
+                            {part && !part.whole && <span className="chip" style={{ marginLeft: 8 }}>{t("targetPart")}</span>}
                           </td>
                           <td>{providerName(s.provider)} <span className="vnote">{[...new Set(s.usage.filter((u) => u.identified).map((u) => modelName(u.model)))].slice(0, 1).join("")}</span></td>
-                          <td className="r mono" title={agentHint(agentTime([s]))}>{duration(agentTime([s]).elapsed)}</td>
-                          <td className="r mono">{compact(sessionTokens(s.usage))}</td>
-                          <td className="r mono">{s.cost.amount_nano === null ? "—" : estimate(s.cost, list.pricing.currency)}</td>
+                          <td className="r mono" title={agentHint(time)}>{duration(time.elapsed)}</td>
+                          <td className="r mono">{compact(sessionTokens(part?.usage ?? s.usage))}</td>
+                          <td className="r mono">{cost.amount_nano === null ? "—" : estimate(cost, list.pricing.currency)}</td>
                         </tr>
                       );
                     })}

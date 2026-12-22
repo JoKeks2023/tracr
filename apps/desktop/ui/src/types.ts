@@ -529,6 +529,38 @@ export interface ProjectOverview {
   pricing: PricingInfo;
 }
 
+/** The part of a session that counts for one target. */
+export interface TargetSession {
+  session_id: string;
+  /** False when other parts of the session count for other targets. */
+  whole: boolean;
+  agent_ms: number;
+  elapsed_ms: number;
+  usage: UsageLine[];
+  cost: CostView;
+  last_at: number | null;
+}
+
+/** Agent time and cost for one target: usage follows the binding valid when it starts. */
+export interface TargetEntry {
+  key: string;
+  kind: "project" | "category" | "label" | "repository" | "conflicting" | "unattributed";
+  /** Empty for `conflicting`, `unattributed` and a deleted project. */
+  label: string;
+  agent_ms: number;
+  elapsed_ms: number;
+  cost: CostView;
+  last_at: number | null;
+  sessions: TargetSession[];
+}
+export interface TargetOverview {
+  from: string;
+  to: string;
+  timezone: string;
+  entries: TargetEntry[];
+  pricing: PricingInfo;
+}
+
 /** Stored beside the data: read by the window and by the menu bar alike. */
 export interface QuotaPrefs {
   remaining: boolean;

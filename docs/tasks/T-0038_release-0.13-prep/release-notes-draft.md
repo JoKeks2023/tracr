@@ -20,6 +20,9 @@ Pre-release. macOS (Apple Silicon and Intel).
 ## Changed
 
 - **Agent time shows the time that really passed.** Parallel sessions and subagents count each minute once; the sum is shown next to it. **(pending)** [T-0039]
+- **Prices for Claude Opus 5.6, Sonnet 5.6 and Fable 5.2.** Their usage had no cost estimate before. **(pending)** [T-0043]
+- **Bind a session or its whole repository to any target**, from the session's sheet, and change or end a binding there. **(pending)** [T-0040]
+- **Agent time and cost per target.** Projects has a second view, Targets: what the agents did and cost for an issue, project, category or repository in a day, week or month. **(pending)** [T-0045]
 - **Finishing a day is faster:** 3 to 5 seconds instead of 11 to 17, measured on a copy of a 300 MB ledger (release build). [`1e36b86`; T-0020]
 - **Fast mode is priced as fast mode.** Claude Code usage that states its speed gets the matching price instead of an assumed standard price. Usage that states the inference region `us` is shown as unpriced, because the catalog has no price for it. Applies to newly read records. [`547e9d3`]
 - Finishing a day now reports "Day reviewed" or "Review updated" instead of an internal revision number. [`255930e`]
@@ -40,16 +43,18 @@ Pre-release. macOS (Apple Silicon and Intel).
 
 - Agent usage could be counted twice, or a session lose its prompts and usage, until the next full rebuild: when one request appeared in two sessions, or when a Codex thread started by another thread grew. **(pending)** [T-0036, T-0039]
 
+- A backup that was interrupted during an update had the name of a finished one. **(pending)** [T-0042]
+
 ## Before you update
 
 - The first start upgrades the ledger and rebuilds the derived data once, so it takes longer than usual. A backup of the ledger is written to `backups/` in the data folder first. [`1e36b86`, `7da9bee`; T-0020, T-0026]
+- 0.12.0 could show wrong figures after an update (see *Fixed*). The rebuild corrects them, so a day you reviewed with such figures can show a difference. [T-0042]
 - tracr 0.12.0 cannot open the ledger after the upgrade. To go back you need that backup. [`crates/tracr-store/src/migrate.rs`, `0004_derive_indexes.sql`]
 
 ## Known limits
 
-- The app can bind a session only to a suggested issue key. Binding a session to any other target, or a whole repository, has no screen yet. [T-0030; `SessionSheet.tsx`]
 - An issue key is a plain label. It is not linked to GitHub or Huly. [T-0023]
-- Bindings move your work time, not the agents' tokens and cost in Projects. [T-0023]
+- Projects groups agent tokens and cost by repository. Only its Targets view follows bindings. [T-0045]
 - Session search looks at metadata only, because tracr does not store prompts or answers. Sessions without a price never match a cost filter. [T-0024]
-- Compactions are counted only for Claude Code 2.1.231 to 2.1.281. Sessions from other versions show no compaction note, even if there were compactions. [T-0026; `manifest.rs`]
+- Compactions are counted only for Claude Code 2.1.231 to 2.1.281 and 2.1.316 to 2.1.355. Sessions from other versions show no compaction note, even if there were compactions. [T-0026, T-0041; `manifest.rs`]
 - Reasons for recording gaps are still shown in English. [T-0034]

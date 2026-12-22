@@ -93,7 +93,7 @@ fn records_are_estimated_one_by_one_and_unpriced_is_never_zero() {
     assert_eq!(s.cost.unpriced_tokens, 100 + 1410);
     assert_eq!(day.cost.identified.amount_nano, Some(6_980_000));
     assert_eq!(day.cost.spanning_records, 0);
-    assert!(day.cost.pricing.revision.starts_with("2026-10-27.1+"));
+    assert!(day.cost.pricing.revision.starts_with("2026-12-22.1+"));
     assert_eq!(day.cost.pricing.label, "API-equivalent estimate, not spend");
     assert!(day.pending.is_empty(), "the cost lane is derived now");
 
@@ -210,7 +210,7 @@ fn day_report_keeps_money_kinds_apart() {
     let reader = Reader::open(&data).unwrap();
     let day = reader.day_agents(DAY).unwrap();
     let text = tracr_app::report::day_text(&day);
-    assert!(text.contains("API-equivalent estimate, not spend · catalog 2026-10-27.1"));
+    assert!(text.contains("API-equivalent estimate, not spend · catalog 2026-12-22.1"));
     assert!(text.contains(">= 0.01 USD"), "{text}");
     assert!(text.contains("0.95 USD (totalCostUSD"), "{text}");
     assert!(
@@ -293,13 +293,129 @@ fn stated_speed_and_geography_choose_the_price_rule() {
 }
 
 #[test]
+fn current_models_are_priced() {
+    // T-0043: list prices of 2026-12-22. 10 input, 1000 cache read, 100 output.
+    let models = [
+        ("claude-fable-5-2", 10 * 8000 + 1000 * 200 + 100 * 40000),
+        ("claude-opus-5-6", 10 * 4000 + 1000 * 200 + 100 * 20000),
+        ("claude-sonnet-5-6", 10 * 2000 + 1000 * 100 + 100 * 10000),
+    ];
+    let dir = TempDir::new().unwrap();
+    let (data, root) = (dir.path().join("data"), dir.path().join("projects"));
+    let mut a = ClaudeSession::new(A);
+    let mut lines = vec![a.prompt("09:00")];
+    for (i, (model, _)) in models.iter().enumerate() {
+        let line = a.assistant(&format!("09:0{}", i + 1), &format!("msg_{i}"), 100);
+        lines.push(with_usage(line, |m| {
+            m["model"] = serde_json::json!(model);
+            m["usage"]["cache_creation_input_tokens"] = serde_json::json!(0);
+        }));
+    }
+    write_lines(
+        &root.join("-Users-dev-project").join(format!("{A}.jsonl")),
+        &lines,
+    );
+    let mut app = App::open_writer(&data, Box::new(SystemClock)).unwrap();
+    app.add_root(RootKind::Provider, &root).unwrap();
+    app.import(&mut |_, _| {}).unwrap();
+    app.rebuild().unwrap();
+    let day = Reader::open(&data).unwrap().day_agents(DAY).unwrap();
+    for (model, nano) in models {
+        let line = day.sessions[0]
+            .usage
+            .iter()
+            .find(|u| u.model.as_deref() == Some(model))
+            .unwrap_or_else(|| panic!("{model} line"));
+        assert_eq!(line.cost.amount_nano, Some(nano), "{model}");
+    }
+}
+
+#[test]
+fn records_imported_before_their_version_was_validated_are_checked_again() {
+    // T-0044: the ledger keeps the import's check result; the figures follow
+    // the ranges of this tracr version, without a new import.
+    let dir = TempDir::new().unwrap();
+    let (data, root) = (dir.path().join("data"), dir.path().join("projects"));
+    let mut a = ClaudeSession::new(A);
+    a.version = "2.1.355".into();
+    let lines = vec![
+        a.prompt("09:00"),
+        a.assistant("09:01", "m1", 10),
+        a.compact_boundary("09:30", 500_000, 20_000),
+    ];
+    write_lines(
+        &root.join("-Users-dev-project").join(format!("{A}.jsonl")),
+        &lines,
+    );
+    let mut app = App::open_writer(&data, Box::new(SystemClock)).unwrap();
+    app.add_root(RootKind::Provider, &root).unwrap();
+    app.import(&mut |_, _| {}).unwrap();
+    app.rebuild().unwrap();
+    drop(app);
+
+    // As 0.12.0 left it: imported as unvalidated, and derived with its range.
+    let old = "unvalidated(2.1.355)->2.1.231..=2.1.281";
+    let ledger = rusqlite::Connection::open(data.join("ledger.sqlite")).unwrap();
+    let trigger: String = ledger
+        .query_row(
+            "SELECT sql FROM sqlite_master WHERE name = 'observation_immutable'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    ledger
+        .execute_batch("DROP TRIGGER observation_immutable")
+        .unwrap();
+    let changed = ledger
+        .execute("UPDATE observation SET manifest_range = ?1", [old])
+        .unwrap();
+    assert!(changed >= 3);
+    ledger.execute_batch(&trigger).unwrap();
+    drop(ledger);
+    let derived = rusqlite::Connection::open(data.join("derived.sqlite")).unwrap();
+    let marks = derived
+        .execute(
+            "UPDATE derived_meta SET value = 'claude-normalize/2,codex-normalize/2' WHERE key = 'normalizers'",
+            [],
+        )
+        .unwrap();
+    assert_eq!(marks, 1);
+    drop(derived);
+
+    // The ordinary update notices the new ranges and rebuilds.
+    let mut app = App::open_writer(&data, Box::new(SystemClock)).unwrap();
+    let report = app.update_derived().unwrap();
+    assert!(
+        !report
+            .diagnostics
+            .contains_key("producer_version_not_fixture_validated"),
+        "{:?}",
+        report.diagnostics
+    );
+    let day = Reader::open(&data).unwrap().day_agents(DAY).unwrap();
+    assert_eq!(day.sessions[0].compactions, 1);
+
+    // The ledger still says what the import found.
+    let kept: i64 = rusqlite::Connection::open(data.join("ledger.sqlite"))
+        .unwrap()
+        .query_row(
+            "SELECT COUNT(*) FROM observation WHERE manifest_range = ?1",
+            [old],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(kept as usize, changed);
+}
+
+#[test]
 fn compactions_are_stated_on_the_session_and_change_no_agent_time() {
     // T-0025/T-0026: a compaction's request is not in the transcript, so the
     // estimate leaves it out and the session says how many there were.
-    let run = |with_compaction: bool| {
+    let run_version = |with_compaction: bool, version: &str| {
         let dir = TempDir::new().unwrap();
         let (data, root) = (dir.path().join("data"), dir.path().join("projects"));
         let mut a = ClaudeSession::new(A);
+        a.version = version.into();
         let mut lines = vec![a.prompt("09:00"), a.assistant("09:01", "m1", 10)];
         if with_compaction {
             lines.push(a.compact_boundary("09:30", 500_000, 20_000));
@@ -321,10 +437,20 @@ fn compactions_are_stated_on_the_session_and_change_no_agent_time() {
             s.last_evidence_at,
         )
     };
+    let run = |with_compaction: bool| run_version(with_compaction, "2.1.281");
     let (n0, exec0, cost0, _) = run(false);
     let (n1, exec1, cost1, last1) = run(true);
     assert_eq!((n0, n1), (0, 1));
     assert_eq!(exec0, exec1, "a compaction marker is not agent activity");
     assert_eq!(cost0, cost1, "never priced: stated, not invented");
     assert!(last1.is_some());
+    // T-0041: also for the newer validated range, not for versions outside it.
+    for (version, n) in [
+        ("2.1.316", 1),
+        ("2.1.355", 1),
+        ("2.1.300", 0),
+        ("2.1.356", 0),
+    ] {
+        assert_eq!(run_version(true, version).0, n, "{version}");
+    }
 }

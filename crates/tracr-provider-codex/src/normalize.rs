@@ -142,6 +142,10 @@ impl Normalizer for CodexNormalizer {
         NORMALIZER_VERSION
     }
 
+    fn manifest(&self) -> &CapabilityManifest {
+        &self.manifest
+    }
+
     fn session_of(&self, stream: &StreamRef, records: &[ObservationInput]) -> Option<String> {
         self.linked_parent(&thread_meta(records))
             .or_else(|| stream.native_session.clone())
