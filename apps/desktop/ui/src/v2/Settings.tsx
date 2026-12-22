@@ -216,7 +216,6 @@ function BindingsPanel({ view, onChanged }: { view: ProjectsView; onChanged: (te
   const [config, setConfig] = useState<BindingConfig | null>(null);
   const [targets, setTargets] = useState<TargetOption[]>([]);
   const [busy, setBusy] = useState(false);
-  const [now] = useState(Date.now());
   const notify = useRef(onChanged);
   notify.current = onChanged;
   const load = useCallback(() => {
@@ -230,7 +229,8 @@ function BindingsPanel({ view, onChanged }: { view: ProjectsView; onChanged: (te
   const subjectName = (s: BindingSubject) =>
     s.kind === "repository" ? (view.repositories.find((r) => r.key === s.id)?.label ?? s.id) : t("bindingSession", { id: s.id.slice(0, 8) });
   const date = (ms: number) => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(ms));
-  const active = config.bindings.filter((b) => b.valid_to === undefined || b.valid_to === null || b.valid_to > now);
+  // An end is never in the future, so a binding with one is over.
+  const active = config.bindings.filter((b) => b.valid_to === undefined || b.valid_to === null);
   const ended = config.bindings.length - active.length;
   const end = async (id: string, name: string) => {
     setBusy(true);
