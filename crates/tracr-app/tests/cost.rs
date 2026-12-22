@@ -93,7 +93,7 @@ fn records_are_estimated_one_by_one_and_unpriced_is_never_zero() {
     assert_eq!(s.cost.unpriced_tokens, 100 + 1410);
     assert_eq!(day.cost.identified.amount_nano, Some(6_980_000));
     assert_eq!(day.cost.spanning_records, 0);
-    assert!(day.cost.pricing.revision.starts_with("2026-10-27.1+"));
+    assert!(day.cost.pricing.revision.starts_with("2026-12-22.1+"));
     assert_eq!(day.cost.pricing.label, "API-equivalent estimate, not spend");
     assert!(day.pending.is_empty(), "the cost lane is derived now");
 
@@ -210,7 +210,7 @@ fn day_report_keeps_money_kinds_apart() {
     let reader = Reader::open(&data).unwrap();
     let day = reader.day_agents(DAY).unwrap();
     let text = tracr_app::report::day_text(&day);
-    assert!(text.contains("API-equivalent estimate, not spend · catalog 2026-10-27.1"));
+    assert!(text.contains("API-equivalent estimate, not spend · catalog 2026-12-22.1"));
     assert!(text.contains(">= 0.01 USD"), "{text}");
     assert!(text.contains("0.95 USD (totalCostUSD"), "{text}");
     assert!(
@@ -290,6 +290,44 @@ fn stated_speed_and_geography_choose_the_price_rule() {
         "{:?}",
         us.reasons
     );
+}
+
+#[test]
+fn current_models_are_priced() {
+    // T-0043: list prices of 2026-12-22. 10 input, 1000 cache read, 100 output.
+    let models = [
+        ("claude-fable-5-2", 10 * 8000 + 1000 * 200 + 100 * 40000),
+        ("claude-opus-5-6", 10 * 4000 + 1000 * 200 + 100 * 20000),
+        ("claude-sonnet-5-6", 10 * 2000 + 1000 * 100 + 100 * 10000),
+    ];
+    let dir = TempDir::new().unwrap();
+    let (data, root) = (dir.path().join("data"), dir.path().join("projects"));
+    let mut a = ClaudeSession::new(A);
+    let mut lines = vec![a.prompt("09:00")];
+    for (i, (model, _)) in models.iter().enumerate() {
+        let line = a.assistant(&format!("09:0{}", i + 1), &format!("msg_{i}"), 100);
+        lines.push(with_usage(line, |m| {
+            m["model"] = serde_json::json!(model);
+            m["usage"]["cache_creation_input_tokens"] = serde_json::json!(0);
+        }));
+    }
+    write_lines(
+        &root.join("-Users-dev-project").join(format!("{A}.jsonl")),
+        &lines,
+    );
+    let mut app = App::open_writer(&data, Box::new(SystemClock)).unwrap();
+    app.add_root(RootKind::Provider, &root).unwrap();
+    app.import(&mut |_, _| {}).unwrap();
+    app.rebuild().unwrap();
+    let day = Reader::open(&data).unwrap().day_agents(DAY).unwrap();
+    for (model, nano) in models {
+        let line = day.sessions[0]
+            .usage
+            .iter()
+            .find(|u| u.model.as_deref() == Some(model))
+            .unwrap_or_else(|| panic!("{model} line"));
+        assert_eq!(line.cost.amount_nano, Some(nano), "{model}");
+    }
 }
 
 #[test]
