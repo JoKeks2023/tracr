@@ -2,7 +2,9 @@
 //! session or repository is for. It changes attribution only, never the
 //! counted time (TW-09); corrections still win (attribution §5); bindings
 //! that disagree are conflicting; a rejected suggestion stays rejected
-//! until the user takes the rejection back (T-0035).
+//! until the user takes the rejection back (T-0035). The session sheet binds
+//! a session or its repository to any target and changes a binding with an
+//! end and a bind at one instant (T-0040).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -12,6 +14,7 @@ use tempfile::TempDir;
 use tracr_app::bindings::{BindingOp, Subject};
 use tracr_app::correct::CorrectionRequest;
 use tracr_app::day::DayAgents;
+use tracr_app::projects::ProjectOp;
 use tracr_app::runtime::Collector;
 use tracr_app::{App, Reader, RootKind};
 use tracr_core::device::DeviceSample;
@@ -59,6 +62,8 @@ struct Setup {
     data: PathBuf,
     c: Collector,
     clock: Arc<ManualClock>,
+    /// The key of the project "Shop relaunch"; no repository is mapped to it.
+    project: String,
 }
 
 impl Setup {
@@ -85,6 +90,11 @@ fn setup() -> Setup {
     app.add_root(RootKind::Provider, &root).unwrap();
     std::fs::create_dir_all(&code).unwrap();
     app.add_root(RootKind::Repository, &code).unwrap();
+    let project = app
+        .project_op(&ProjectOp::Create {
+            name: "Shop relaunch".into(),
+        })
+        .unwrap();
     let mut c = Collector::begin(app, "test", true).unwrap();
     let mut a = ClaudeSession::new(A);
     a.cwd = repo(&code, "shop");
@@ -116,6 +126,7 @@ fn setup() -> Setup {
         data,
         c,
         clock,
+        project: format!("project:{project}"),
     }
 }
 
@@ -428,4 +439,140 @@ fn a_part_between_two_prompts_keeps_the_repository() {
         levels,
         [(0, 3, "binding"), (3, 4, "repository"), (4, 10, "binding")]
     );
+}
+
+/// `(from minute, to minute, level, label)` of the work.
+fn parts(s: &Setup) -> Vec<(i64, i64, String, String)> {
+    work(&s.view())
+        .into_iter()
+        .map(|(a, b, level, state, labels)| {
+            assert_eq!(state, "confirmed", "{labels:?}");
+            (a, b, level, labels.join("|"))
+        })
+        .collect()
+}
+
+fn part(from: i64, to: i64, level: &str, label: &str) -> (i64, i64, String, String) {
+    (from, to, level.into(), label.into())
+}
+
+#[test]
+fn a_session_can_be_bound_to_a_project_or_a_label() {
+    for (target, label) in [
+        ("project", "Shop relaunch"),
+        ("other:Q4 planning", "Q4 planning"),
+        ("category:meeting", "Meeting"),
+    ] {
+        let mut s = setup();
+        s.clock.set(at("09:30"));
+        let target = if target == "project" {
+            s.project.clone()
+        } else {
+            target.to_owned()
+        };
+        s.op(bind(session(), &target, "09:00")).unwrap();
+        assert_eq!(parts(&s), [part(0, 10, "binding", label)]);
+        let v = s.view();
+        assert_eq!(v.human.counted_ms, 10 * MIN);
+        assert_eq!(v.sessions[0].bound_to, [target]);
+    }
+}
+
+#[test]
+fn a_repository_binding_without_a_start_applies_from_now_on() {
+    let mut s = setup();
+    let repo = repository(&s.view());
+    // Bound at 09:05: the time before stays with the repository itself.
+    s.clock.set(at("09:05"));
+    s.op(BindingOp::Bind {
+        subject: repo,
+        target: "category:review".into(),
+        valid_from: None,
+    })
+    .unwrap();
+    assert_eq!(
+        parts(&s),
+        [
+            part(0, 5, "repository", "example/shop"),
+            part(5, 10, "binding", "Review")
+        ]
+    );
+    let v = s.view();
+    assert_eq!(v.human.counted_ms, 10 * MIN);
+    assert_eq!(v.sessions[0].bound_to, ["category:review"]);
+}
+
+/// What the sheet does to change a binding: end the old one and bind the new
+/// one at the same instant.
+fn change(s: &mut Setup, id: &str, subject: Subject, target: &str, from: &str) {
+    s.op(BindingOp::End {
+        id: id.into(),
+        at: Some(at(from).0),
+    })
+    .unwrap();
+    s.op(bind(subject, target, from)).unwrap();
+}
+
+#[test]
+fn changing_a_binding_from_now_on_keeps_the_time_before() {
+    for on_repository in [false, true] {
+        let mut s = setup();
+        s.clock.set(at("09:30"));
+        let subject = if on_repository {
+            repository(&s.view())
+        } else {
+            session()
+        };
+        let id = s
+            .op(bind(subject.clone(), "other:TRACR-12", "09:00"))
+            .unwrap();
+        change(&mut s, &id, subject, "category:review", "09:05");
+        // No gap and no conflict: `parts` checks that every part is confirmed.
+        assert_eq!(
+            parts(&s),
+            [
+                part(0, 5, "binding", "TRACR-12"),
+                part(5, 10, "binding", "Review")
+            ]
+        );
+        assert_eq!(s.view().human.counted_ms, 10 * MIN);
+    }
+}
+
+#[test]
+fn changing_a_binding_from_its_start_replaces_it_and_keeps_the_record() {
+    let mut s = setup();
+    s.clock.set(at("09:30"));
+    let id = s.op(bind(session(), "other:TRACR-12", "09:00")).unwrap();
+    change(&mut s, &id, session(), "category:review", "09:00");
+    assert_eq!(parts(&s), [part(0, 10, "binding", "Review")]);
+    let v = s.view();
+    assert_eq!(v.human.counted_ms, 10 * MIN);
+    // The old one never applied now, so the day does not list it.
+    assert_eq!(v.sessions[0].bound_to, ["category:review"]);
+    let config = Reader::open(&s.data).unwrap().binding_config().unwrap();
+    assert_eq!(config.bindings.len(), 2);
+    assert_eq!(config.bindings[0].valid_to, Some(at("09:00").0));
+}
+
+#[test]
+fn a_change_whose_second_step_is_refused_can_be_put_back() {
+    let mut s = setup();
+    s.clock.set(at("09:30"));
+    let id = s.op(bind(session(), "other:TRACR-12", "09:00")).unwrap();
+    s.op(BindingOp::End {
+        id,
+        at: Some(at("09:05").0),
+    })
+    .unwrap();
+    // A project ID the backend does not accept.
+    assert!(s.op(bind(session(), "project:not valid", "09:05")).is_err());
+    assert_eq!(parts(&s)[1], part(5, 10, "repository", "example/shop"));
+    s.op(bind(session(), "other:TRACR-12", "09:05")).unwrap();
+    assert!(
+        parts(&s)
+            .iter()
+            .all(|p| p.2 == "binding" && p.3 == "TRACR-12")
+    );
+    assert_eq!(s.view().human.counted_ms, 10 * MIN);
 }
