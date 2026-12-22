@@ -12,8 +12,9 @@
 //! same rows (INV-6), whether rebuilt or updated.
 //!
 //! **Dirty units** (§7.1): sessions with transcript observations past the
-//! watermark, closed over every session that shares a native record with
-//! them (copy election decides between those streams together). Coverage,
+//! watermark, closed over their thread trees and over every session that
+//! shares a native record or a usage identity with them (copy election
+//! decides between those streams together). Coverage,
 //! the device lane and the human timeline are recomputed as a whole: they
 //! are small and depend on `as_of`. Copied records stay as events with `copied_from` and
 //! usage rows with `duplicate_of`; nothing is derived from them.
@@ -87,6 +88,7 @@ pub struct RebuildReport {
 }
 
 struct Stream {
+    source_id: String,
     session_native: String,
     machine: String,
     order: StreamOrder,
@@ -172,7 +174,9 @@ fn basename(path: &str) -> String {
 /// The caller holds `tracr.lock`.
 pub fn rebuild(ledger: &Connection, data_dir: &Path, as_of: UtcMillis) -> Result<RebuildReport> {
     let mut conn = derived::create_next(data_dir)?;
-    let report = derive_into(ledger, &mut conn, as_of, None)?;
+    let mut report = RebuildReport::default();
+    let streams = read_streams(ledger, None, &mut report)?;
+    let report = derive_into(ledger, &mut conn, as_of, streams, false, report)?;
     drop(conn);
     derived::install_next(data_dir).context("install derived store")?;
     Ok(report)
@@ -201,91 +205,166 @@ pub fn update(
     {
         return Ok(None);
     }
-    let scope = dirty_sources(ledger, watermark)?;
-    Ok(Some(derive_into(ledger, &mut conn, as_of, Some(&scope))?))
+    let mut report = RebuildReport::default();
+    let streams = dirty_streams(ledger, &conn, watermark, &mut report)?;
+    let report = derive_into(ledger, &mut conn, as_of, streams, true, report)?;
+    Ok(Some(report))
 }
 
-/// Sources to re-derive: those with new transcript observations, expanded to
-/// their whole sessions and closed over copy-election peers.
-fn dirty_sources(ledger: &Connection, watermark: i64) -> Result<BTreeSet<String>> {
-    let mut session_of: HashMap<String, String> = HashMap::new();
-    let mut sources_of: HashMap<String, Vec<String>> = HashMap::new();
-    for s in ledger::sources(ledger, None)? {
-        let stream: Option<StreamRef> = s
-            .stream_meta
-            .as_deref()
-            .and_then(|m| serde_json::from_str(m).ok());
-        if let Some(native) = stream.and_then(|st| st.native_session) {
-            let key = format!("{}|{}|{native}", s.kind, s.machine_id);
-            session_of.insert(s.id.to_string(), key.clone());
-            sources_of.entry(key).or_default().push(s.id.to_string());
+/// Which sources are derived together: those of one native session, and a
+/// child thread with its parent, whether or not the normalizer links it
+/// (over-inclusion is safe).
+struct SessionGroups {
+    keys_of: HashMap<String, Vec<String>>,
+    sources_of: HashMap<String, Vec<String>>,
+}
+
+impl SessionGroups {
+    fn read(ledger: &Connection) -> Result<Self> {
+        let mut g = Self {
+            keys_of: HashMap::new(),
+            sources_of: HashMap::new(),
+        };
+        let mut kind_machine: HashMap<String, (String, String)> = HashMap::new();
+        for s in ledger::sources(ledger, None)? {
+            let stream: Option<StreamRef> = s
+                .stream_meta
+                .as_deref()
+                .and_then(|m| serde_json::from_str(m).ok());
+            if let Some(native) = stream.and_then(|st| st.native_session) {
+                g.link(
+                    s.id.to_string(),
+                    format!("{}|{}|{native}", s.kind, s.machine_id),
+                );
+            }
+            kind_machine.insert(s.id.to_string(), (s.kind, s.machine_id.to_string()));
         }
-    }
-    // A child thread that names its parent is derived with the parent's
-    // session, whether or not the normalizer links it (over-inclusion is safe).
-    let kind_machine: HashMap<String, (String, String)> = ledger::sources(ledger, None)?
-        .into_iter()
-        .map(|s| (s.id.to_string(), (s.kind, s.machine_id.to_string())))
-        .collect();
-    for (child, parent) in ledger::parent_links(ledger)? {
-        if let Some((kind, machine)) = kind_machine.get(&child) {
-            let key = format!("{kind}|{machine}|{parent}");
-            sources_of
-                .entry(key.clone())
-                .or_default()
-                .push(child.clone());
-            session_of.insert(child, key);
-        }
-    }
-    let mut scope: BTreeSet<String> = BTreeSet::new();
-    let mut frontier: Vec<String> = ledger::sources_with_transcript_since(ledger, watermark)?;
-    while !frontier.is_empty() {
-        let mut added: Vec<String> = Vec::new();
-        for src in frontier {
-            let whole = session_of
-                .get(&src)
-                .and_then(|k| sources_of.get(k))
-                .cloned()
-                .unwrap_or_else(|| vec![src.clone()]);
-            for s in whole {
-                if scope.insert(s.clone()) {
-                    added.push(s);
-                }
+        for (child, parent) in ledger::parent_links(ledger)? {
+            if let Some((kind, machine)) = kind_machine.get(&child) {
+                let key = format!("{kind}|{machine}|{parent}");
+                g.link(child, key);
             }
         }
-        frontier = ledger::sources_sharing_records(ledger, &added)?
-            .into_iter()
-            .filter(|s| !scope.contains(s))
-            .collect();
+        Ok(g)
     }
-    Ok(scope)
+
+    fn link(&mut self, source: String, key: String) {
+        self.sources_of
+            .entry(key.clone())
+            .or_default()
+            .push(source.clone());
+        self.keys_of.entry(source).or_default().push(key);
+    }
+
+    /// Adds `from` to `scope`, closed over whole thread trees (a grandchild
+    /// thread reaches the top session through its parent) and over every
+    /// source that shares a native record. Returns what was added.
+    fn close(
+        &self,
+        ledger: &Connection,
+        scope: &mut BTreeSet<String>,
+        from: Vec<String>,
+    ) -> Result<Vec<String>> {
+        let mut all: Vec<String> = Vec::new();
+        let mut frontier = from;
+        while !frontier.is_empty() {
+            let mut added: Vec<String> = Vec::new();
+            while let Some(src) = frontier.pop() {
+                if !scope.insert(src.clone()) {
+                    continue;
+                }
+                for key in self.keys_of.get(&src).into_iter().flatten() {
+                    frontier.extend(
+                        self.sources_of[key]
+                            .iter()
+                            .filter(|s| !scope.contains(*s))
+                            .cloned(),
+                    );
+                }
+                added.push(src);
+            }
+            frontier = ledger::sources_sharing_records(ledger, &added)?;
+            all.extend(added);
+        }
+        Ok(all)
+    }
 }
 
-fn derive_into(
+/// The streams to re-derive: those of sources with transcript observations
+/// past `watermark`, with their whole thread trees and copy-election peers,
+/// and with every session that holds one of their usage identities. The
+/// derived store knows the identities of all sessions outside the scope.
+fn dirty_streams(
     ledger: &Connection,
-    conn: &mut Connection,
-    as_of: UtcMillis,
-    scope: Option<&BTreeSet<String>>,
-) -> Result<RebuildReport> {
+    derived: &Connection,
+    watermark: i64,
+    report: &mut RebuildReport,
+) -> Result<Vec<Stream>> {
     let normalizers = normalizers();
-    let pricing = crate::pricing::bundled();
-    let params = SegmentParams::default();
-    let rule_ref = params.rule_ref();
-    let mut report = RebuildReport {
-        as_of: as_of.to_rfc3339(),
-        obs_watermark: ledger::max_observation_seq(ledger)?,
-        ..RebuildReport::default()
-    };
+    let groups = SessionGroups::read(ledger)?;
+    let mut by_stream_key: HashMap<(String, String), Vec<String>> = HashMap::new();
+    for s in ledger::sources(ledger, None)? {
+        by_stream_key
+            .entry((s.kind, s.stream_key))
+            .or_default()
+            .push(s.id.to_string());
+    }
+    let mut scope: BTreeSet<String> = BTreeSet::new();
+    let mut streams: Vec<Stream> = Vec::new();
+    let mut from = ledger::sources_with_transcript_since(ledger, watermark)?;
+    loop {
+        let added = groups.close(ledger, &mut scope, from)?;
+        if added.is_empty() {
+            break;
+        }
+        let new = read_streams(ledger, Some(&added), report)?;
+        let mut identities: BTreeMap<usize, BTreeSet<&str>> = BTreeMap::new();
+        for s in &new {
+            let ids = s.output.usage.iter().filter_map(|u| u.identity.as_deref());
+            identities.entry(s.normalizer).or_default().extend(ids);
+        }
+        from = Vec::new();
+        for (ni, ids) in identities {
+            let n = &normalizers[ni];
+            for key in derived::streams_with_usage(derived, n.provider(), ids)? {
+                let of_key = by_stream_key.get(&(n.source_kind().as_str().to_owned(), key));
+                from.extend(
+                    of_key
+                        .into_iter()
+                        .flatten()
+                        .filter(|s| !scope.contains(*s))
+                        .cloned(),
+                );
+            }
+        }
+        streams.extend(new);
+    }
+    // The order a rebuild reads them in.
+    streams.sort_by(|a, b| (a.normalizer, &a.source_id).cmp(&(b.normalizer, &b.source_id)));
+    Ok(streams)
+}
 
-    // 1. Read, elect records within each stream, normalize.
+/// Reads streams, elects records within each and normalizes them: all, or
+/// those of `sources`.
+fn read_streams(
+    ledger: &Connection,
+    sources: Option<&[String]>,
+    report: &mut RebuildReport,
+) -> Result<Vec<Stream>> {
+    let normalizers = normalizers();
     let mut streams: Vec<Stream> = Vec::new();
     for (ni, n) in normalizers.iter().enumerate() {
         let kind = n.source_kind();
-        let rows = match scope {
+        let known: HashMap<String, ledger::SourceRow> =
+            ledger::sources(ledger, Some(kind.as_str()))?
+                .into_iter()
+                .map(|s| (s.id.to_string(), s))
+                .collect();
+        let rows = match sources {
             None => ledger::transcript_fact_rows(ledger, kind.as_str())?,
-            Some(scope) => {
+            Some(some) => {
                 let mut rows = Vec::new();
-                for src in scope {
+                for src in some.iter().filter(|s| known.contains_key(*s)) {
                     rows.extend(ledger::transcript_fact_rows_of_source(ledger, src)?);
                 }
                 rows
@@ -296,13 +375,8 @@ fn derive_into(
         for r in &rows {
             by_source.entry(r.source_id.as_str()).or_default().push(r);
         }
-        let sources: HashMap<String, ledger::SourceRow> =
-            ledger::sources(ledger, Some(kind.as_str()))?
-                .into_iter()
-                .map(|s| (s.id.to_string(), s))
-                .collect();
         for (source_id, rows) in by_source {
-            let Some(source) = sources.get(source_id) else {
+            let Some(source) = known.get(source_id) else {
                 report.streams_skipped += 1;
                 continue;
             };
@@ -334,6 +408,7 @@ fn derive_into(
                 .min();
             let output = n.normalize_stream(&stream, &inputs);
             streams.push(Stream {
+                source_id: source_id.to_owned(),
                 order: StreamOrder {
                     stream_key: source.stream_key.clone(),
                     birth,
@@ -347,6 +422,24 @@ fn derive_into(
             });
         }
     }
+    Ok(streams)
+}
+
+fn derive_into(
+    ledger: &Connection,
+    conn: &mut Connection,
+    as_of: UtcMillis,
+    streams: Vec<Stream>,
+    in_place: bool,
+    mut report: RebuildReport,
+) -> Result<RebuildReport> {
+    let normalizers = normalizers();
+    let pricing = crate::pricing::bundled();
+    let params = SegmentParams::default();
+    let rule_ref = params.rule_ref();
+    report.as_of = as_of.to_rfc3339();
+    report.obs_watermark = ledger::max_observation_seq(ledger)?;
+
     report.streams = streams.len() as u64;
 
     // 2. Copy election over native record IDs (content-derived keys are not identities).
@@ -410,7 +503,7 @@ fn derive_into(
     )?;
     {
         let w = DerivedWriter::begin(conn)?;
-        if scope.is_some() {
+        if in_place {
             for (ni, machine, native) in sessions.keys() {
                 w.delete_session(&derived_id(
                     "ses_",

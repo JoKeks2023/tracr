@@ -1,13 +1,13 @@
-import { duration, reasonText } from "./format";
-import { locale, t } from "./i18n";
+import { duration, reasonText, stateText } from "./format";
+import { locale, t, type Key } from "./i18n";
 import type { DayAgents } from "./types";
 
-const NOTICES: Record<string, string> = {
-  producer_version_not_fixture_validated: "records from producer versions not fixture-validated",
-  unlinked_subagent: "subagent threads kept apart (parent link not validated)",
-  prompt_from_non_interactive_source: "prompts from non-interactive sources (not engagement)",
-  prompt_from_non_interactive_entrypoint: "prompts from non-interactive entrypoints (not engagement)",
-  cumulative_counter_reset: "usage counter resets",
+const NOTICES: Record<string, Key> = {
+  producer_version_not_fixture_validated: "nProducerVersion",
+  unlinked_subagent: "nUnlinkedSubagent",
+  prompt_from_non_interactive_source: "nPromptSource",
+  prompt_from_non_interactive_entrypoint: "nPromptEntrypoint",
+  cumulative_counter_reset: "nCounterReset",
 };
 
 /** The day's quality footer (architecture §13.4, reporting §4). Calm text, no alarms. */
@@ -18,7 +18,7 @@ export function QualityFooter({ day }: { day: DayAgents }) {
     const by: Record<string, number> = {};
     for (const l of lanes) by[l.state] = (by[l.state] ?? 0) + (l.end - l.start);
     return `${kind.replaceAll("_", " ")}: ${Object.entries(by)
-      .map(([s, ms]) => `${s} ${duration(ms)}`)
+      .map(([s, ms]) => `${stateText(s)} ${duration(ms)}`)
       .join(", ")}`;
   });
   const diags: Record<string, number> = {};
@@ -53,7 +53,7 @@ export function QualityFooter({ day }: { day: DayAgents }) {
     ],
     ...Object.entries(NOTICES)
       .filter(([k]) => diags[k])
-      .map(([k, text]): [string, string] => [t("qNotice"), `${diags[k]} ${text}`]),
+      .map(([k, text]): [string, string] => [t("qNotice"), t(text, { n: diags[k] })]),
     [t("qUsage"), t("qUsageText", { n: unknownActorRecords })],
     [
       t("qCost"),

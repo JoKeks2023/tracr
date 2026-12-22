@@ -70,7 +70,6 @@ html.tray, html.tray body, html.tray #root { background: transparent; height: au
 
 /* Footer: timer, open, more. */
 .pv-foot { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); padding: 8px 10px 10px; }
-.pv-running { color: var(--acc); }
 .pv-menuwrap { position: relative; }
 .pv-menu {
   position: absolute; right: 0; bottom: 30px; min-width: 180px; padding: 4px; display: flex; flex-direction: column;
@@ -96,12 +95,18 @@ html.tray, html.tray body, html.tray #root { background: transparent; height: au
 @media (prefers-color-scheme: light) {
   .v2.pv {
     --tx: rgba(0, 0, 0, 0.85); --tx-hi: #000; --tx-2: rgba(0, 0, 0, 0.78);
-    --mute: rgba(0, 0, 0, 0.6); --dim: rgba(0, 0, 0, 0.56);
-    --line: rgba(0, 0, 0, 0.1); --hover: rgba(0, 0, 0, 0.07); --track: rgba(0, 0, 0, 0.12);
-    --warn: #8a5600;
+    --mute: rgba(0, 0, 0, 0.62); --dim: rgba(0, 0, 0, 0.6);
+    --line: rgba(0, 0, 0, 0.1); --hover: rgba(0, 0, 0, 0.07); --track: rgba(0, 0, 0, 0.08);
+    --warn: #734700; --bad: #9c1a1f;
   }
 }
 .pv-foot .btn { padding: 4px 11px; border-radius: 6px; }
 .pv-foot .btn.p { background: var(--acc); border-color: var(--acc); color: var(--acc-ink); }
 .pv-foot .btn.p:hover { filter: brightness(1.08); }
 .pv-foot .btn:not(.p) { background: var(--hover); border-color: transparent; color: var(--tx); }
+.pv-foot .btn.pv-running:not(.p) { color: var(--acc); }
+@media (prefers-color-scheme: light) {
+  .pv-foot .btn.p:hover { filter: brightness(0.94); }
+  .pv-menu { box-shadow: var(--shadow-lg); }
+  .pv-menu kbd { opacity: 0.75; }
+}

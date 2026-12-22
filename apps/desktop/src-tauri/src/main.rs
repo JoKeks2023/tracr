@@ -355,8 +355,8 @@ async fn bindings(
         .map_err(err)
 }
 
-/// Binds a session or repository to a target, ends a binding, or rejects a
-/// suggestion, through the collector. Changes attribution, never minutes.
+/// Binds a session or repository to a target, ends a binding, rejects a
+/// suggestion or takes a rejection back, through the collector. Changes attribution, never minutes.
 #[tauri::command]
 async fn binding_op(
     ctx: tauri::State<'_, Ctx>,

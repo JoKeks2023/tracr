@@ -16,19 +16,20 @@
   --warning-11: #e8b04a; --text-muted: var(--mute);
 
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
-  display: grid; grid-template-columns: 72px minmax(0, 1fr); height: 100%;
+  display: grid; grid-template-columns: 84px minmax(0, 1fr); height: 100%;
   background: var(--bg); color: var(--tx); font: 13px/1.45 -apple-system, "SF Pro Text", system-ui, sans-serif;
 }
 
 @media (prefers-color-scheme: light) {
   .v2 {
     --bg: #f5f6f8; --panel: #ffffff; --panel-2: #f0f1f4; --line: #e2e4e9; --line-2: #cfd3da;
-    --tx: #23272d; --tx-hi: #14171b; --tx-2: #3a4048; --mute: #5c636c; --dim: #666d77;
-    --acc: #4d7c0f; --acc-ink: #ffffff; --warn: #9a6200; --bad: #c4262b; --info: #1f5fbf; --purple: #6b4fd3; --teal: #0f8a7c;
+    --tx: #23272d; --tx-hi: #14171b; --tx-2: #3a4048; --mute: #5c636c; --dim: #616872;
+    --acc: #4d7c0f; --acc-ink: #ffffff; --warn: #8a5600; --bad: #b42025; --info: #1f5fbf; --purple: #6b4fd3; --teal: #0f8a7c;
     --track: #e4e6ea; --rail: #eceef1; --hover: #e8eaee; --sel: #e4e7ec; --seg-on: #ffffff;
     --gray-1: #f5f6f8; --gray-2: #ffffff; --gray-3: #f0f1f4; --gray-4: #e2e4e9; --gray-5: #d9dce2; --gray-6: #cfd3da;
-    --gray-7: #aab0b9; --gray-8: #8b929b; --gray-9: #5c636c; --gray-10: #4a5058; --gray-11: #23272d; --gray-12: #14171b;
-    --accent-9: #4d7c0f; --accent-10: #4d7c0f; --warning-11: #9a6200;
+    --gray-7: #7b828b; --gray-8: #757c86; --gray-9: #5c636c; --gray-10: #4a5058; --gray-11: #23272d; --gray-12: #14171b;
+    --accent-9: #4d7c0f; --accent-10: #4d7c0f; --warning-11: #8a5600;
+    --context-purple-11: var(--purple); --context-blue-11: var(--info);
   }
 }
 
@@ -39,7 +40,7 @@
 /* ---- rail ---- */
 .v2 .rail { background: var(--rail); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; padding: 14px 0; gap: 4px; }
 .v2 .rail-drag { height: 28px; flex: none; width: 100%; }
-.v2 .nav { width: 60px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; border: 0; background: none; border-radius: 8px; color: var(--mute); font: 11px -apple-system, system-ui, sans-serif; cursor: pointer; }
+.v2 .nav { width: 76px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; border: 0; background: none; border-radius: 8px; color: var(--mute); font: 11px -apple-system, system-ui, sans-serif; cursor: pointer; }
 .v2 .nav svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .v2 .nav:hover { color: var(--tx-hi); }
 .v2 .nav[aria-current="page"] { background: var(--sel); color: var(--tx-hi); }
@@ -197,7 +198,8 @@
 .v2 .ssel { max-width: 16rem; }
 .v2 .sfilters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
 .v2 .sfilter { display: flex; flex-direction: column; gap: 3px; min-width: 8rem; }
-.v2 .sfilter.grow { flex: 1 1 14rem; }
+.v2 .sfilter.grow { flex: 1 1 18rem; }
+.v2 .sfilter .sinput, .v2 .sfilter .ssel { height: 28px; box-sizing: border-box; }
 .v2 .sfilter .ssel { max-width: 12rem; }
 .v2 .st-pane p.vnote { margin: 0 0 6px; }
 @media (max-width: 900px) { .v2 .st { grid-template-columns: 180px minmax(0, 1fr); } }
@@ -266,3 +268,15 @@
 .v2 .efacts div { display: contents; }
 .v2 .efacts dt { color: var(--mute); }
 .v2 .efacts dd { margin: 0; color: var(--tx-2); overflow-wrap: anywhere; }
+
+/* ---- light theme: what a token alone does not carry (T-0037) ---- */
+@media (prefers-color-scheme: light) {
+  .v2 .pace.hot { background: color-mix(in srgb, var(--warn) 14%, transparent); }
+  .v2 .pace.room { color: var(--accent-11); }
+  .v2 .chip.hot { background: color-mix(in srgb, var(--bad) 12%, transparent); }
+  .v2 .sinput, .v2 .ssel, .v2 .pj-search { border-color: var(--gray-7); }
+  .v2 ::placeholder { color: var(--dim); opacity: 1; }
+  /* The tick crosses the filled part too: a light edge keeps it readable there. */
+  .v2 .meter .tick { opacity: 1; box-shadow: 0 0 0 1px var(--panel); }
+  .v2 .timer .popover { box-shadow: var(--shadow-xl); }
+}

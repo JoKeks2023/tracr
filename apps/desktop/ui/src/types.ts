@@ -360,13 +360,15 @@ export interface Binding {
 
 export interface BindingConfig {
   bindings: Binding[];
-  rejected: { subject: BindingSubject; target: string; at: number }[];
+  /** One with `taken_back_at` no longer applies; it is kept as history. */
+  rejected: { subject: BindingSubject; target: string; at: number; taken_back_at?: number }[];
 }
 
 export type BindingOp =
   | { op: "bind"; subject: BindingSubject; target: string; valid_from: number | null }
   | { op: "end"; id: string; at: number | null }
-  | { op: "reject"; subject: BindingSubject; target: string };
+  | { op: "reject"; subject: BindingSubject; target: string }
+  | { op: "unreject"; subject: BindingSubject; target: string };
 
 /** Metadata filters; never content. Dates are YYYY-MM-DD, inclusive. */
 export interface SessionQuery {
@@ -509,7 +511,10 @@ export interface ProjectEntry {
   repositories: RepoPart[];
   session_ids: string[];
   sessions: number;
+  /** Added up over sessions and agents. */
   agent_ms: number;
+  /** Time in which at least one agent ran. */
+  elapsed_ms: number;
   cost: CostView;
   first_at: number | null;
   last_at: number | null;

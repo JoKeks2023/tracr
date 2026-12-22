@@ -11,7 +11,8 @@
 //! branch name). It never counts until the user accepts it, which creates a
 //! binding (attribution §4: a branch key is a candidate, not ownership). A
 //! rejected (subject, target) pair is remembered and not suggested again
-//! (AT-05), whatever the evidence or rule version.
+//! (AT-05), whatever the evidence or rule version, until the user takes the
+//! rejection back (T-0035).
 //!
 //! Decisions taken here (T-0023):
 //! - A binding applies to a human-timeline piece when it is valid at the
@@ -74,6 +75,17 @@ pub struct Rejection {
     pub subject: Subject,
     pub target: String,
     pub at: i64,
+    /// When the user took the rejection back. It stays on record, as an
+    /// ended binding does, and no longer holds the suggestion back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken_back_at: Option<i64>,
+}
+
+impl Rejection {
+    /// Not taken back, and about this pair.
+    fn stands_for(&self, subject: &Subject, target: &str) -> bool {
+        self.taken_back_at.is_none() && self.subject == *subject && self.target == target
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -94,8 +106,11 @@ pub enum BindingOp {
     },
     /// Ends a binding at `at` (default: now). History before stays bound.
     End { id: String, at: Option<i64> },
-    /// Rejects a suggested target for a subject: never suggested again.
+    /// Rejects a suggested target for a subject: not suggested again until
+    /// the rejection is taken back.
     Reject { subject: Subject, target: String },
+    /// Takes a rejection back: the target can be suggested again.
+    Unreject { subject: Subject, target: String },
 }
 
 impl BindingOp {
@@ -104,6 +119,7 @@ impl BindingOp {
             Self::Bind { .. } => "bind",
             Self::End { .. } => "end",
             Self::Reject { .. } => "reject",
+            Self::Unreject { .. } => "unreject",
         }
     }
 }
@@ -148,7 +164,7 @@ fn check_subject(subject: &Subject) -> Result<()> {
 }
 
 /// Applies `op` to `config` at `now`. Returns the binding id the operation
-/// concerns (the new id for `Bind`, empty for `Reject`).
+/// concerns (the new id for `Bind`, empty for `Reject` and `Unreject`).
 pub fn apply(
     config: &mut BindingConfig,
     op: &BindingOp,
@@ -206,17 +222,23 @@ pub fn apply(
         BindingOp::Reject { subject, target } => {
             check_subject(subject)?;
             check_target(target)?;
-            if !config
-                .rejected
-                .iter()
-                .any(|r| r.subject == *subject && r.target == *target)
-            {
+            if !config.is_rejected(subject, target) {
                 config.rejected.push(Rejection {
                     subject: subject.clone(),
                     target: target.clone(),
                     at: now,
+                    taken_back_at: None,
                 });
             }
+            Ok(String::new())
+        }
+        BindingOp::Unreject { subject, target } => {
+            let r = config
+                .rejected
+                .iter_mut()
+                .find(|r| r.stands_for(subject, target))
+                .ok_or_else(|| anyhow!("this suggestion is not rejected"))?;
+            r.taken_back_at = Some(now);
             Ok(String::new())
         }
     }
@@ -232,9 +254,7 @@ impl BindingConfig {
     }
 
     pub fn is_rejected(&self, subject: &Subject, target: &str) -> bool {
-        self.rejected
-            .iter()
-            .any(|r| r.subject == *subject && r.target == target)
+        self.rejected.iter().any(|r| r.stands_for(subject, target))
     }
 }
 
@@ -423,5 +443,14 @@ mod tests {
         assert!(suggestions(&c, "s1", branch, &bound).is_empty());
         // Another session is not affected by s1's rejection.
         assert_eq!(suggestions(&c, "s2", branch, &BTreeSet::new()).len(), 2);
+    }
+
+    #[test]
+    fn a_rejection_stored_before_it_could_be_taken_back_still_stands() {
+        let old = r#"{"subject":{"kind":"session","id":"s1"},"target":"other:TRACR-12","at":5}"#;
+        let r: Rejection = serde_json::from_str(old).unwrap();
+        assert!(r.stands_for(&Subject::Session("s1".into()), "other:TRACR-12"));
+        // One that stands is written as before, without the new field.
+        assert_eq!(serde_json::to_string(&r).unwrap(), old);
     }
 }

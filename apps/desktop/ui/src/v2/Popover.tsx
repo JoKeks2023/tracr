@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { api } from "../api";
-import { ago, duration, estimate, mergeCost, providerName } from "../format";
+import { agentHint, agentTime, ago, duration, estimate, mergeCost, providerName } from "../format";
 import { locale, t } from "../i18n";
 import { isoToday } from "../nav";
 import type { DayAgents, Fleet, HooksView, Limits, LimitWindow, SessionDay, Status } from "../types";
@@ -181,7 +181,7 @@ export function Popover() {
 
   const counted = view ? (view.review?.snapshot?.counted_ms ?? view.human.counted_ms) : 0;
   const unknown = view ? (view.review?.snapshot?.unknown_ms ?? view.human.unknown_ms) : 0;
-  const agentMs = sessions.reduce((n, s) => n + s.actors.reduce((m, a) => m + a.execution_ms, 0), 0);
+  const agents = agentTime(sessions);
   const cost = view?.cost.identified;
   const providers = byProvider(limits?.windows ?? []);
   const collecting = status?.collector === "collecting";
@@ -281,7 +281,7 @@ export function Popover() {
             <button className="pv-figs" onClick={() => go("area_today")} aria-label={t("pvOpenToday")}>
               <span><small>{t("todayCounted")}</small><b className="mono">{duration(counted)}</b></span>
               <span><small>{t("todayUnclear")}</small><b className={`mono ${unknown > 0 ? "w" : "m"}`}>{duration(unknown)}</b></span>
-              <span><small>{t("todayAgents")}</small><b className="mono">{duration(agentMs)}</b></span>
+              <span title={agentHint(agents)}><small>{t("todayAgents")}</small><b className="mono">{duration(agents.elapsed)}</b></span>
               <span title={t("pvCostNote")}><small>{t("pvCost")}</small><b className="mono">{!cost || cost.amount_nano === null ? "—" : `≈ ${estimate(cost, view!.cost.pricing.currency)}`}</b></span>
             </button>
           </Section>

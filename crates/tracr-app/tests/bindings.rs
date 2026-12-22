@@ -1,7 +1,8 @@
 //! Bindings and issue suggestions (S3.2, T-0023): a binding says what a
 //! session or repository is for. It changes attribution only, never the
 //! counted time (TW-09); corrections still win (attribution §5); bindings
-//! that disagree are conflicting; a rejected suggestion stays rejected.
+//! that disagree are conflicting; a rejected suggestion stays rejected
+//! until the user takes the rejection back (T-0035).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -220,6 +221,85 @@ fn a_rejected_suggestion_is_not_suggested_again() {
     assert!(s.view().sessions[0].suggestions.is_empty());
     // The repository attribution is untouched.
     assert_eq!(work(&s.view())[0].2, "repository");
+}
+
+fn reject() -> BindingOp {
+    BindingOp::Reject {
+        subject: session(),
+        target: "other:TRACR-12".into(),
+    }
+}
+
+fn unreject() -> BindingOp {
+    BindingOp::Unreject {
+        subject: session(),
+        target: "other:TRACR-12".into(),
+    }
+}
+
+/// The targets suggested for the session now.
+fn suggested(s: &Setup) -> Vec<String> {
+    let v = s.view();
+    v.sessions[0]
+        .suggestions
+        .iter()
+        .map(|x| x.target.clone())
+        .collect()
+}
+
+#[test]
+fn a_rejection_can_be_taken_back_and_made_again() {
+    let mut s = setup();
+    let before = s.view();
+    s.clock.set(at("09:30"));
+    assert!(s.op(unreject()).is_err(), "nothing is rejected yet");
+    s.op(reject()).unwrap();
+    assert!(suggested(&s).is_empty());
+
+    s.clock.set(at("09:31"));
+    s.op(unreject()).unwrap();
+    assert_eq!(suggested(&s), ["other:TRACR-12"]);
+    // The same after a full rebuild, and no time or attribution moved.
+    s.c.rebuild().unwrap();
+    assert_eq!(suggested(&s), ["other:TRACR-12"]);
+    let v = s.view();
+    assert_eq!(v.human.counted_ms, before.human.counted_ms);
+    assert_eq!(work(&v), work(&before));
+    assert!(s.op(unreject()).is_err(), "already taken back");
+
+    s.clock.set(at("09:32"));
+    s.op(reject()).unwrap();
+    s.c.rebuild().unwrap();
+    assert!(suggested(&s).is_empty());
+
+    // Both rejections are on record; only the second one stands.
+    let config = Reader::open(&s.data).unwrap().binding_config().unwrap();
+    let times: Vec<(i64, Option<i64>)> = config
+        .rejected
+        .iter()
+        .map(|r| (r.at, r.taken_back_at))
+        .collect();
+    assert_eq!(
+        times,
+        [(at("09:30").0, Some(at("09:31").0)), (at("09:32").0, None)]
+    );
+}
+
+#[test]
+fn taking_back_one_rejection_leaves_the_others() {
+    let mut s = setup();
+    s.clock.set(at("09:30"));
+    let other = Subject::Session("bbbbbbbb-2222-4222-8222-222222222222".into());
+    s.op(reject()).unwrap();
+    s.op(BindingOp::Reject {
+        subject: other.clone(),
+        target: "other:TRACR-12".into(),
+    })
+    .unwrap();
+    s.op(unreject()).unwrap();
+    let config = Reader::open(&s.data).unwrap().binding_config().unwrap();
+    assert!(!config.is_rejected(&session(), "other:TRACR-12"));
+    assert!(config.is_rejected(&other, "other:TRACR-12"));
 }
 
 #[test]

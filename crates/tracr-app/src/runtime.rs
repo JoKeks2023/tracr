@@ -637,7 +637,8 @@ impl RuntimeHandle {
         self.ask(|tx| Job::Projects(op, tx))
     }
 
-    /// Binds, ends a binding or rejects a suggestion through the collector.
+    /// Binds, ends a binding, rejects a suggestion or takes a rejection back,
+    /// through the collector.
     pub fn binding(&self, op: crate::bindings::BindingOp) -> Result<String> {
         self.ask(|tx| Job::Bindings(op, tx))
     }

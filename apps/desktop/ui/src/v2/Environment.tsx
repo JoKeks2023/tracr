@@ -154,7 +154,7 @@ function RepoSetup({ p, home }: { p: ProjectSetup; home: string | null }) {
       sub={p.instructions.length === 0 ? t("setupNoFiles") : p.instructions.map((i) => i.file.path).join(" · ")}
       chips={
         <>
-          {warnings > 0 && <span className="chip" style={{ color: SEVERITY_COLOR.warning }}>{t("envWarningsN", { n: warnings })}</span>}
+          {warnings > 0 && <span className="chip" style={{ color: SEVERITY_COLOR.warning }}>{warnings === 1 ? t("envWarningOne") : t("envWarningsN", { n: warnings })}</span>}
           {p.canon && <span className="chip">{t("setupCanonChip", { n: p.canon.canon })}</span>}
           {p.mcp_servers && <span className="chip">{t("setupMcpChip", { n: p.mcp_servers.length })}</span>}
         </>
@@ -218,7 +218,9 @@ function Repos({ setup, home }: { setup: SetupView; home: string | null }) {
         <p className="vnote">
           {setup.plans.length === 0
             ? t("envNone")
-            : t("setupPlansText", { n: setup.plans.length, size: kb(bytes), date: dateLabel(latest) ?? "—" })}{" "}
+            : setup.plans.length === 1
+              ? t("setupPlanOne", { size: kb(bytes), date: dateLabel(latest) ?? "—" })
+              : t("setupPlansText", { n: setup.plans.length, size: kb(bytes), date: dateLabel(latest) ?? "—" })}{" "}
           {t("setupPlansPrivacy")}
         </p>
       </Panel>
@@ -381,27 +383,12 @@ export function EnvironmentPage({ status, onApproved, onError }: { status: Statu
       .catch((e) => errorRef.current(errorText(e)));
   }, []);
   useEffect(() => {
-    if (approved && pane === "repos" && !setup) loadSetup();
-  }, [approved, pane, setup, loadSetup]);
+    if (pane === "repos" && !setup) loadSetup();
+  }, [pane, setup, loadSetup]);
 
-  if (!approved) {
-    const proposed = status.proposed_config_root;
-    return (
-      <div className="body">
-        <div className="vempty">
-          <h2>{t("envNoRoot")}</h2>
-          <p>{t("envNoRootHint")}</p>
-          {proposed ? (
-            <button className="btn p" disabled={busy} onClick={() => (setBusy(true), void api.approveConfigRoot().then(onApproved).catch((e) => onError(errorText(e))).finally(() => setBusy(false)))}>
-              {t("envApprove", { path: tildify(proposed, home) })}
-            </button>
-          ) : (
-            <p className="vnote">{t("envNoRootSettings")}</p>
-          )}
-        </div>
-      </div>
-    );
-  }
+  // Everything but the repositories comes from the Claude folder.
+  const locked = !approved && pane !== "repos";
+  const proposed = status.proposed_config_root;
 
   const counts: Record<Pane, number | null> = env
     ? {
@@ -432,17 +419,30 @@ export function EnvironmentPage({ status, onApproved, onError }: { status: Statu
           </button>
         ))}
       </nav>
-      <div className="st-pane" aria-busy={busy || !env}>
+      <div className="st-pane" aria-busy={busy || (pane === "repos" ? !setup : approved && !env)}>
         <div className="ebar">
           <h2 className="st-title">{t(PANES.find((p) => p.id === pane)!.label)}</h2>
-          <button className="btn s" disabled={busy} onClick={() => (load(), pane === "repos" && loadSetup())}>{t("envRefresh")}</button>
+          <button className="btn s" disabled={busy || locked} onClick={() => (approved && load(), pane === "repos" && loadSetup())}>{t("envRefresh")}</button>
         </div>
+        {locked && (
+          <div className="vempty">
+            <h2>{t("envNoRoot")}</h2>
+            <p>{t("envNoRootHint")}</p>
+            {proposed ? (
+              <button className="btn p" disabled={busy} onClick={() => (setBusy(true), void api.approveConfigRoot().then(onApproved).catch((e) => onError(errorText(e))).finally(() => setBusy(false)))}>
+                {t("envApprove", { path: tildify(proposed, home) })}
+              </button>
+            ) : (
+              <p className="vnote">{t("envNoRootSettings")}</p>
+            )}
+          </div>
+        )}
         {env && readAt && (
           <p className="vnote">
             {t("envReadFrom", { path: env.roots.map((r) => tildify(r, home)).join(", "), time: new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(new Date(readAt)) })} {t("envSecrets")}
           </p>
         )}
-        {searchable && (
+        {searchable && !locked && (
           <input className="sinput" type="search" placeholder={t("envSearch")} aria-label={t("envSearch")} value={query} onChange={(e) => setQuery(e.target.value)} />
         )}
         {env && pane === "check" && <Check env={env} home={home} />}

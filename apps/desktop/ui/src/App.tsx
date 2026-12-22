@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, errorText } from "./api";
-import { dayLabel, duration, tildify } from "./format";
+import { agentHint, agentSum, agentTime, dayLabel, duration, tildify } from "./format";
 import { listen } from "@tauri-apps/api/event";
 import { lang, t } from "./i18n";
 import { ExportSheet } from "./ExportSheet";
@@ -223,19 +223,13 @@ export function App() {
     const human = reviewed
       ? { ...view.human, counted_ms: reviewed.counted_ms, unknown_ms: reviewed.unknown_ms, counted_by_target: reviewed.counted_by_target, unknown_by_reason: {} }
       : view.human;
-    let mainExec = 0;
-    let subExec = 0;
     let output = 0;
     let prompts = 0;
     for (const s of view.sessions) {
       prompts += s.engagement_instants.length;
-      for (const a of s.actors) {
-        if (a.actor_kind === "known") subExec += a.execution_ms;
-        else mainExec += a.execution_ms;
-      }
       for (const u of s.usage) output += u.output.sum;
     }
-    return { mainExec, subExec, output, prompts, sessions: view.sessions.length, human };
+    return { agents: agentTime(view.sessions), output, prompts, sessions: view.sessions.length, human };
   }, [view]);
 
   const session = view?.sessions.find((s) => s.session_id === selected) ?? null;
@@ -484,9 +478,9 @@ export function App() {
                   <dd>{totals.sessions}</dd>
                   <dt>{t("factSessions")}</dt>
                 </div>
-                <div>
-                  <dd>{duration(totals.mainExec + totals.subExec)}</dd>
-                  <dt>{t("factAgentTime")}</dt>
+                <div title={agentHint(totals.agents)}>
+                  <dd>{duration(totals.agents.elapsed)}</dd>
+                  <dt>{[t("factAgentTime"), agentSum(totals.agents)].filter(Boolean).join(" · ")}</dt>
                 </div>
                 <div>
                   <dd>{totals.prompts}</dd>

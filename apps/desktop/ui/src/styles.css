@@ -57,10 +57,11 @@
     --gray-1: #ffffff; --gray-2: #fafafa; --gray-3: #f2f2f3; --gray-4: #e9e9eb;
     --gray-5: #e0e0e3; --gray-6: #d3d3d7; --gray-7: #b9b9c0; --gray-8: #9a9aa3;
     --gray-9: #78787f; --gray-10: #5c5c63; --gray-11: #3a3a3f; --gray-12: #17171a;
-    --accent-1: #f7fee7; --accent-3: #d9f99d; --accent-11: #3f6212; --accent-12: #1a2e05;
+    --accent-1: #f7fee7; --accent-3: #d9f99d; --accent-9: #4d7c0f; --accent-11: #3f6212; --accent-12: #132203;
     --bar-main: var(--gray-10);
     --bar-sub: var(--gray-8);
     --instant: var(--accent-9);
+    --shadow-inset: inset 0 0 0 1px #7b828b;
     --shadow-lg: 0 4px 8px rgba(0,0,0,0.06), 0 16px 32px rgba(0,0,0,0.08);
     --shadow-xl: 0 8px 16px rgba(0,0,0,0.08), 0 32px 64px rgba(0,0,0,0.12);
   }
@@ -522,7 +523,7 @@ table.data tr + tr td { border-top: 1px solid var(--hairline); }
 .history .cost-line { margin-bottom: var(--space-5); }
 
 @media (prefers-color-scheme: light) {
-  :root { --warning-11: #8a5a00; --danger-11: #c4262b; --gray-9: #6b6b73; --text-muted: #6b6b73; --bar-sub: #7a7a83; }
+  :root { --warning-9: #96660a; --warning-11: #8a5a00; --danger-11: #c4262b; --gray-9: #6b6b73; --text-muted: #6b6b73; --bar-sub: #7a7a83; }
 }
 @media (prefers-reduced-motion: reduce) { .spinner, .popover, .segments button, .side-item { animation: none; transition: none; } }
 
@@ -635,3 +636,14 @@ table.data tr + tr td { border-top: 1px solid var(--hairline); }
 .strip-seg.agent, .swatch.agent { background: var(--gray-9); }
 .legend-line { display: flex; gap: var(--space-4); margin: var(--space-1) 0 0 calc(4.5rem + var(--space-3)); }
 @media (max-width: 720px) { .facts-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---- Light theme: lanes and marks that were only visible on dark (T-0037) ------- */
+@media (prefers-color-scheme: light) {
+  .select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236b6b73' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); }
+  .bar.overlay { background: var(--bar-main); opacity: 0.72; }
+  .device-idle { background: var(--gray-7); }
+  .device-locked, .device-suspended { background: repeating-linear-gradient(90deg, var(--gray-7) 0 1px, transparent 1px 4px); }
+  .device-unknown, .coverage-unknown { background: repeating-linear-gradient(135deg, var(--gray-7) 0 1px, transparent 1px 5px); }
+  .coverage-collecting { background: var(--success-9); }
+  .trace-run { fill-opacity: 0.2; opacity: 1; stroke: var(--accent-9); stroke-width: 1; }
+}

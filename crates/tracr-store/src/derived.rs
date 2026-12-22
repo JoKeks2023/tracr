@@ -19,7 +19,7 @@ use crate::{Result, StoreError};
 pub const DERIVED_FILE: &str = "derived.sqlite";
 pub const DERIVED_NEXT_FILE: &str = "derived.next.sqlite";
 /// Bumped whenever `schema/derived.sql` changes; a mismatch means "rebuild".
-pub const DERIVED_SCHEMA_VERSION: i64 = 7;
+pub const DERIVED_SCHEMA_VERSION: i64 = 8;
 const SCHEMA: &str = include_str!("../schema/derived.sql");
 
 fn sidecars(path: &Path) -> [PathBuf; 3] {
@@ -101,6 +101,25 @@ pub fn open_read_only(data_dir: &Path) -> Result<Option<Connection>> {
         )));
     }
     Ok(Some(conn))
+}
+
+/// Stream keys of `provider` whose usage rows carry one of `identities`,
+/// canonical or copied.
+pub fn streams_with_usage<'a>(
+    conn: &Connection,
+    provider: &str,
+    identities: impl IntoIterator<Item = &'a str>,
+) -> Result<BTreeSet<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT stream_key FROM usage_record WHERE dedup_identity = ?1 AND provider = ?2",
+    )?;
+    let mut out = BTreeSet::new();
+    for id in identities {
+        for key in stmt.query_map([id, provider], |r| r.get(0))? {
+            out.insert(key?);
+        }
+    }
+    Ok(out)
 }
 
 // ---------------------------------------------------------------------------

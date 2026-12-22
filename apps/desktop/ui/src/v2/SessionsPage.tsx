@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText } from "../api";
-import { compact, duration, estimate, modelName, money, providerName, sessionTokens, spanLabel } from "../format";
+import { agentHint, agentTime, compact, duration, estimate, modelName, money, providerName, sessionTokens, spanLabel } from "../format";
 import { t } from "../i18n";
 import { SessionSheet, targetName } from "../SessionSheet";
 import type { SessionQuery, SessionSearch, TargetOption } from "../types";
@@ -129,7 +129,7 @@ export function SessionsPage({
 
       <section className="panel" aria-label={t("tabSessions")} aria-busy={busy}>
         {list && list.sessions.length === 0 ? (
-          <div className="vempty" style={{ margin: "2rem 1rem" }}>
+          <div className="vempty" style={{ margin: "2rem auto" }}>
             <h2>{active ? t("searchNone") : t("sessionsEmpty")}</h2>
             <p>{active ? t("searchNoneHint") : t("sessionsEmptyHint")}</p>
           </div>
@@ -160,7 +160,7 @@ export function SessionsPage({
                       {providerName(s.provider)}{" "}
                       <span className="vnote">{[...new Set(s.usage.filter((u) => u.identified).map((u) => modelName(u.model)))].slice(0, 1).join("")}</span>
                     </td>
-                    <td className="r mono">{duration(s.actors.reduce((n, a) => n + a.execution_ms, 0))}</td>
+                    <td className="r mono" title={agentHint(agentTime([s]))}>{duration(agentTime([s]).elapsed)}</td>
                     <td className="r mono">{compact(sessionTokens(s.usage))}</td>
                     <td className="r mono">{s.cost.amount_nano === null ? "—" : estimate(s.cost, currency)}</td>
                   </tr>
