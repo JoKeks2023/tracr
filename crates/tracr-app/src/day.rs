@@ -566,7 +566,8 @@ pub struct DayAgents {
 
 pub const PENDING_LANES: &[PendingLane] = &[];
 
-fn union_ms(mut spans: Vec<(i64, i64)>) -> i64 {
+/// Length of the union: overlapping spans count once.
+pub(crate) fn union_ms(mut spans: Vec<(i64, i64)>) -> i64 {
     spans.sort_unstable();
     let mut total = 0;
     let mut cur: Option<(i64, i64)> = None;

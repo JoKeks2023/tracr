@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, errorText } from "../api";
-import { ago, branchesN, sessionsN, compact, duration, estimate, modelName, providerName, sessionTokens, spanLabel } from "../format";
+import { agentHint, agentSum, agentTime, ago, branchesN, sessionsN, compact, duration, estimate, modelName, providerName, sessionTokens, spanLabel } from "../format";
 import { t } from "../i18n";
 import { periodLabel, type Scope } from "../nav";
 import { SessionDetail } from "../SessionDetail";
@@ -108,7 +108,7 @@ export function Projects({
     return (overview?.entries ?? []).filter((e) => !q || [entryTitle(e), ...e.repositories.map((r) => r.label), ...e.branches].some((x) => x.toLowerCase().includes(q)));
   }, [overview, query]);
   const current = overview?.entries.find((e) => e.key === sel) ?? entries[0] ?? null;
-  const maxAgent = Math.max(1, ...entries.map((e) => e.agent_ms));
+  const maxAgent = Math.max(1, ...entries.map((e) => e.elapsed_ms));
   const sessions = useMemo(() => {
     if (!current || !list) return [];
     const ids = new Set(current.session_ids);
@@ -145,11 +145,11 @@ export function Projects({
                 <span className="mono">{e.cost.amount_nano === null ? "—" : estimate(e.cost, overview!.pricing.currency)}</span>
               </span>
               <span className="m">
-                <span className="mono">{duration(e.agent_ms)}</span>
+                <span className="mono" title={agentHint({ elapsed: e.elapsed_ms, sum: e.agent_ms })}>{duration(e.elapsed_ms)}</span>
                 <span>{sessionsN(e.sessions)}</span>
                 <span>{e.last_at ? ago(e.last_at, now) : ""}</span>
               </span>
-              <span className="meter" aria-hidden><i style={{ width: `${Math.max(2, (e.agent_ms / maxAgent) * 100)}%` }} /></span>
+              <span className="meter" aria-hidden><i style={{ width: `${Math.max(2, (e.elapsed_ms / maxAgent) * 100)}%` }} /></span>
             </button>
           ))}
           {overview && entries.length === 0 && (
@@ -181,7 +181,7 @@ export function Projects({
             </header>
             <div className="body">
               <div className="stats">
-                <Stat label={t("statAgents")} value={duration(current.agent_ms)} />
+                <Stat label={t("statAgents")} value={duration(current.elapsed_ms)} note={agentSum({ elapsed: current.elapsed_ms, sum: current.agent_ms })} title={agentHint({ elapsed: current.elapsed_ms, sum: current.agent_ms })} />
                 <Stat label={t("statSessions")} value={String(current.sessions)} />
                 <Stat label={t("statCost")} value={current.cost.amount_nano === null ? "—" : estimate(current.cost, overview.pricing.currency)} tone={current.cost.amount_nano === null ? "muted" : undefined} note={current.cost.amount_nano === null ? t("unpricedWord") : undefined} />
                 <Stat label={t("lastActive")} value={current.last_at ? ago(current.last_at, now) : "—"} />
@@ -210,7 +210,7 @@ export function Projects({
                             <span className="vnote mono">{first && last ? spanLabel(first, last, list.timezone) : ""}</span>
                           </td>
                           <td>{providerName(s.provider)} <span className="vnote">{[...new Set(s.usage.filter((u) => u.identified).map((u) => modelName(u.model)))].slice(0, 1).join("")}</span></td>
-                          <td className="r mono">{duration(s.actors.reduce((n, a) => n + a.execution_ms, 0))}</td>
+                          <td className="r mono" title={agentHint(agentTime([s]))}>{duration(agentTime([s]).elapsed)}</td>
                           <td className="r mono">{compact(sessionTokens(s.usage))}</td>
                           <td className="r mono">{s.cost.amount_nano === null ? "—" : estimate(s.cost, list.pricing.currency)}</td>
                         </tr>

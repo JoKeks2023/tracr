@@ -196,3 +196,33 @@ export function stateText(state: string): string {
   };
   return known[state] ?? state.replaceAll("_", " ");
 }
+
+interface AgentRuns {
+  actors: { segments: { start: number; end: number }[]; execution_ms: number }[];
+}
+
+/**
+ * How long agents ran. `elapsed`: time in which at least one ran, so parallel
+ * sessions and subagents count each minute once. `sum`: every agent on its own.
+ */
+export function agentTime(sessions: AgentRuns[]): { elapsed: number; sum: number } {
+  const actors = sessions.flatMap((s) => s.actors);
+  const spans = actors.flatMap((a) => a.segments).sort((a, b) => a.start - b.start);
+  let elapsed = 0;
+  let reached = -Infinity;
+  for (const g of spans) {
+    elapsed += Math.max(0, g.end - Math.max(g.start, reached));
+    reached = Math.max(reached, g.end);
+  }
+  return { elapsed, sum: actors.reduce((n, a) => n + a.execution_ms, 0) };
+}
+
+/** "7h 36m added up" when parallel runs make the sum differ from the elapsed time. */
+export function agentSum(time: { elapsed: number; sum: number }): string | undefined {
+  return duration(time.sum) === duration(time.elapsed) ? undefined : t("agentSum", { x: duration(time.sum) });
+}
+
+/** What the elapsed agent time means, with the sum if it differs. */
+export function agentHint(time: { elapsed: number; sum: number }): string {
+  return [t("agentElapsedHint"), agentSum(time)].filter(Boolean).join("\n");
+}

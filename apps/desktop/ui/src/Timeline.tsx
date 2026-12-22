@@ -1,7 +1,7 @@
 import { QualityFooter } from "./QualityFooter";
 import { t } from "./i18n";
 import { useMemo, useState } from "react";
-import { duration, hhmm, shortId, stateText } from "./format";
+import { agentHint, agentTime, duration, hhmm, shortId, stateText } from "./format";
 import { statusText } from "./IntervalSheet";
 import type { ActorDay, DayAgents, HumanAtom, LaneInterval, Segment, SessionDay } from "./types";
 
@@ -143,7 +143,7 @@ function SessionLane({ s, range, tz, marks, selected, onSelect }: {
   const main = s.actors.filter((a) => a.actor_kind !== "known");
   const subs = s.actors.filter((a) => a.actor_kind === "known");
   const collapse = subs.length > INLINE_SUBAGENTS;
-  const subExec = subs.reduce((n, a) => n + a.execution_ms, 0);
+  const subTime = agentTime([{ actors: subs }]);
   return (
     <div className={`session${selected ? " selected" : ""}`}>
       <div
@@ -181,7 +181,7 @@ function SessionLane({ s, range, tz, marks, selected, onSelect }: {
           <div className="label">
             <button className="expander" onClick={() => setOpen(!open)} aria-expanded={open}>
               <span className={`chevron${open ? " open" : ""}`}>▶</span>
-              {t("subagentCount", { n: subs.length })} <span className="muted">· {duration(subExec)}</span>
+              {t("subagentCount", { n: subs.length })} <span className="muted" title={agentHint(subTime)}>· {duration(subTime.elapsed)}</span>
             </button>
           </div>
           <div className="track">

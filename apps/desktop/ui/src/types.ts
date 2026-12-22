@@ -511,7 +511,10 @@ export interface ProjectEntry {
   repositories: RepoPart[];
   session_ids: string[];
   sessions: number;
+  /** Added up over sessions and agents. */
   agent_ms: number;
+  /** Time in which at least one agent ran. */
+  elapsed_ms: number;
   cost: CostView;
   first_at: number | null;
   last_at: number | null;

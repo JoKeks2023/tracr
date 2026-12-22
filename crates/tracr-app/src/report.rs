@@ -179,6 +179,7 @@ pub fn day_text(d: &DayAgents) -> String {
     let mut exec_total = 0;
     let mut tok_total = 0;
     let (mut first, mut last) = (i64::MAX, i64::MIN);
+    let mut runs: Vec<(i64, i64)> = Vec::new();
     for s in &d.sessions {
         let exec: i64 = s.actors.iter().map(|a| a.execution_ms).sum();
         exec_total += exec;
@@ -187,6 +188,7 @@ pub fn day_text(d: &DayAgents) -> String {
         for g in s.actors.iter().flat_map(|a| &a.segments) {
             first = first.min(g.start);
             last = last.max(g.end);
+            runs.push((g.start, g.end));
         }
         let span = match (s.first_evidence_at, s.last_evidence_at) {
             (Some(a), Some(b)) => {
@@ -212,7 +214,12 @@ pub fn day_text(d: &DayAgents) -> String {
     if !d.sessions.is_empty() && first <= last {
         let _ = writeln!(
             o,
-            "  {} execution minutes within {} min of agent wall clock; sessions overlap, never merged",
+            "  {} min with at least one agent running, each minute once",
+            min(crate::day::union_ms(runs))
+        );
+        let _ = writeln!(
+            o,
+            "  {} execution minutes added up within {} min of agent wall clock; sessions overlap, never merged",
             min(exec_total),
             min(last - first)
         );

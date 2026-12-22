@@ -47,3 +47,6 @@ From reading the code, the wrong figures stay until a full rebuild or until the 
 - File systems without creation times. There, which of two forked sessions keeps the shared history depends on import order (`crates/tracr-core/src/copy.rs`), and the order test would fail.
 - Linux and Windows; run on macOS only. The rest of the workspace suite was not run.
 - 60 random growth histories (8 steps each, no nested children or shared requests) showed no further difference. That run was a one-off and is not in the suite.
+
+## Later (2026-12-22)
+Both broken invariants are fixed; the two tests are no longer ignored. See [T-0039](../T-0039_elapsed-agent-time/04_impl_report.md).

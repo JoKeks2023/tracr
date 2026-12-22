@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, errorText } from "../api";
-import { ago, mergeCost, sessionsN, subagentsN, compact, dayLabel, duration, estimate, hhmm, intervals, modelName, providerName, sessionTokens, spanLabel } from "../format";
+import { agentHint, agentSum, agentTime, ago, mergeCost, sessionsN, subagentsN, compact, dayLabel, duration, estimate, hhmm, intervals, modelName, providerName, sessionTokens, spanLabel } from "../format";
 import { t } from "../i18n";
 import { shiftAnchor } from "../nav";
 import type { DayAgents, Fleet, AutostartView, HooksView, Limits, LiveSession, RegistryEntry, SessionDay, SessionList, SessionStat } from "../types";
@@ -99,7 +99,7 @@ function SessionCard({
   const run = s.actors.flatMap((a) => a.segments);
   const first = run.length ? Math.min(...run.map((g) => g.start)) : s.first_evidence_at;
   const last = s.last_evidence_at ?? first;
-  const agentMs = s.actors.reduce((n, a) => n + a.execution_ms, 0);
+  const agents = agentTime([s]);
   const [copied, setCopied] = useState(false);
   const ttl = stat ? fleetAt + stat.cache_ttl_left_ms - now : null;
   const cacheLeft = ttl === null ? null : Math.round(ttl / 1000) * 1000;
@@ -134,7 +134,7 @@ function SessionCard({
       </div>
       <div className="meters">
         <span>{first && last ? spanLabel(first, last, view.timezone) : ""}</span>
-        <span>{duration(agentMs)}</span>
+        <span title={agentHint(agents)}>{duration(agents.elapsed)}</span>
         <span>{compact(sessionTokens(s.usage))} {t("metaTokens")}</span>
         {stat?.context_tokens ? <span title={t("contextLast")}>{t("contextShort")} {compact(stat.context_tokens)}</span> : null}
         {stat?.cache_hit != null && <span>{t("cacheShort")} {Math.round(stat.cache_hit * 100)} %</span>}
@@ -248,7 +248,7 @@ export function Home({
       counted: snap ? snap.counted_ms : view.human.counted_ms,
       unknown: snap ? snap.unknown_ms : view.human.unknown_ms,
       windows,
-      agentMs: sessions.reduce((n, s) => n + s.actors.reduce((m, a) => m + a.execution_ms, 0), 0),
+      agents: agentTime(sessions),
       sessions,
     };
   }, [view]);
@@ -324,7 +324,7 @@ export function Home({
       <div className="stats">
         <Stat label={t("todayCounted")} value={duration(sum.counted)} note={view.review ? t("reviewed") : t("provisional")} />
         <Stat label={t("todayUnclear")} value={duration(sum.unknown)} tone={sum.unknown > 0 ? "warn" : "muted"} note={sum.windows > 0 ? intervals(sum.windows) : undefined} />
-        <Stat label={t("todayAgents")} value={duration(sum.agentMs)} note={sessionsN(view.sessions.length)} />
+        <Stat label={t("todayAgents")} value={duration(sum.agents.elapsed)} note={[sessionsN(view.sessions.length), agentSum(sum.agents)].filter(Boolean).join(" · ")} title={agentHint(sum.agents)} />
         <Stat label={t("statCost")} value={cost.amount_nano === null ? "—" : estimate(cost, view.cost.pricing.currency)} note={[cost.amount_nano === null ? t("unpricedWord") : t("todayCostNote"), yesterday && yesterday.sessions.length > 0 ? t("yesterdayCost", { x: yesterday.cost.amount_nano === null ? "—" : estimate(yesterday.cost, yesterday.pricing.currency) }) : ""].filter(Boolean).join(" · ")} tone={cost.amount_nano === null ? "muted" : undefined} />
         {burn > 0 && <Stat label={t("burnNow")} value={`$${burn.toFixed(2)}/h`} note={t("burnNote")} />}
         {response && response.count > 0 && <Stat label={t("responseTime")} value={spanText(response.mean_ms)} note={t("responseNote", { max: spanText(response.max_ms), n: response.count })} />}

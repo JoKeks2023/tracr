@@ -4,9 +4,9 @@ import { providerName } from "../format";
 import type { LimitWindow } from "../types";
 import { forecastOf, levelOf, useNow, useQuotaPrefs } from "./quota";
 
-export function Stat({ label, value, note, tone }: { label: string; value: string; note?: string; tone?: "warn" | "muted" }) {
+export function Stat({ label, value, note, tone, title }: { label: string; value: string; note?: string; tone?: "warn" | "muted"; title?: string }) {
   return (
-    <div className="stat">
+    <div className="stat" title={title}>
       <div className="lab">{label}</div>
       <div className={`val mono ${tone === "warn" ? "w" : tone === "muted" ? "m" : ""}`}>{value}</div>
       {note && <div className="vnote">{note}</div>}

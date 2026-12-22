@@ -502,7 +502,10 @@ pub struct ProjectEntry {
     pub session_ids: Vec<String>,
     pub sessions: i64,
     /// Agent execution, never human time.
+    /// Added up over sessions and agents; parallel runs count each.
     pub agent_ms: i64,
+    /// Time in which at least one agent ran: each instant counts once.
+    pub elapsed_ms: i64,
     /// Estimated API cost of the identified usage in the range.
     pub cost: crate::day::CostView,
     pub first_at: Option<i64>,
@@ -525,6 +528,7 @@ pub struct ProjectOverview {
 /// appears on its own; sessions without a repository are one `none` entry.
 pub fn overview(list: &crate::day::SessionList, config: &ProjectConfig) -> ProjectOverview {
     let mut by: BTreeMap<String, ProjectEntry> = BTreeMap::new();
+    let mut runs: BTreeMap<String, Vec<(i64, i64)>> = BTreeMap::new();
     for p in &config.projects {
         by.insert(
             format!("project:{}", p.id),
@@ -572,6 +576,11 @@ pub fn overview(list: &crate::day::SessionList, config: &ProjectConfig) -> Proje
                 None => ("none".to_owned(), "none", None, String::new()),
             },
         };
+        runs.entry(key.clone()).or_default().extend(
+            s.actors
+                .iter()
+                .flat_map(|a| a.segments.iter().map(|g| (g.start, g.end))),
+        );
         let e = by
             .entry(key.clone())
             .or_insert_with(|| blank_entry(key, kind, pid, label));
@@ -608,6 +617,7 @@ pub fn overview(list: &crate::day::SessionList, config: &ProjectConfig) -> Proje
     }
     let mut entries: Vec<ProjectEntry> = by.into_values().collect();
     for e in &mut entries {
+        e.elapsed_ms = crate::day::union_ms(runs.remove(&e.key).unwrap_or_default());
         e.repositories
             .sort_by_key(|r| std::cmp::Reverse(r.agent_ms));
     }
@@ -640,6 +650,7 @@ fn blank_entry(
         session_ids: Vec::new(),
         sessions: 0,
         agent_ms: 0,
+        elapsed_ms: 0,
         cost: crate::day::CostView::default(),
         first_at: None,
         last_at: None,

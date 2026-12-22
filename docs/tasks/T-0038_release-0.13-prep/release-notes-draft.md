@@ -19,6 +19,7 @@ Pre-release. macOS (Apple Silicon and Intel).
 
 ## Changed
 
+- **Agent time shows the time that really passed.** Parallel sessions and subagents count each minute once; the sum is shown next to it. **(pending)** [T-0039]
 - **Finishing a day is faster:** 3 to 5 seconds instead of 11 to 17, measured on a copy of a 300 MB ledger (release build). [`1e36b86`; T-0020]
 - **Fast mode is priced as fast mode.** Claude Code usage that states its speed gets the matching price instead of an assumed standard price. Usage that states the inference region `us` is shown as unpriced, because the catalog has no price for it. Applies to newly read records. [`547e9d3`]
 - Finishing a day now reports "Day reviewed" or "Review updated" instead of an internal revision number. [`255930e`]
@@ -36,6 +37,8 @@ Pre-release. macOS (Apple Silicon and Intel).
 - German: timeline tooltips, device and recording states and the day's quality notices were in English. **(pending)** [`416f527`; T-0034]
 - Light theme: notes, warning chips, input fields, timeline lanes and trace marks have enough contrast. **(pending)** [`746c80b`; T-0037]
 - "Einstellungen" no longer touches the edges of the sidebar. **(pending)** [`416f527`; T-0034]
+
+- Agent usage could be counted twice, or a session lose its prompts and usage, until the next full rebuild: when one request appeared in two sessions, or when a Codex thread started by another thread grew. **(pending)** [T-0036, T-0039]
 
 ## Before you update
 

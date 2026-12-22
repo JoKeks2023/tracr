@@ -11,6 +11,7 @@ use std::process::Command;
 use std::sync::Arc;
 
 use tempfile::TempDir;
+use tracr_app::projects::ProjectOp;
 use tracr_app::runtime::Collector;
 use tracr_app::{App, Reader, RootKind};
 use tracr_core::device::DeviceSample;
@@ -250,4 +251,44 @@ fn c_before_review_parallel_sessions_count_human_time_once() {
         .map(|u| u.input_fresh.sum + u.cache_read.sum)
         .sum();
     assert_eq!(b_input, 800_000);
+
+    // All three in one project: agents ran in 80 minutes of the clock, however
+    // many were at work in each. The sum over sessions stays available.
+    let mut app = App::open_writer(&data, Box::new(clock)).unwrap();
+    let project = app
+        .project_op(&ProjectOp::Create { name: "All".into() })
+        .unwrap();
+    for repository in day.sessions.iter().filter_map(|s| s.repository.clone()) {
+        app.project_op(&ProjectOp::Map {
+            repository,
+            project: Some(project.clone()),
+        })
+        .unwrap();
+    }
+    let o = Reader::open(&data)
+        .unwrap()
+        .project_overview("2026-09-28", "2026-09-28")
+        .unwrap();
+    let all = o.entries.iter().find(|e| e.label == "All").unwrap();
+    assert_eq!(all.sessions, 3);
+    let runs: Vec<(i64, i64)> = day
+        .sessions
+        .iter()
+        .flat_map(|s| s.actors.iter().flat_map(|a| &a.segments))
+        .map(|g| (g.start, g.end))
+        .collect();
+    let seconds = (at("08:00").0..at("11:00").0)
+        .step_by(1000)
+        .filter(|t| runs.iter().any(|(a, b)| a <= t && t < b))
+        .count() as i64;
+    assert_eq!(all.elapsed_ms, seconds * 1000);
+    assert!(all.elapsed_ms <= 80 * 60_000, "{}", all.elapsed_ms);
+    let sum: i64 = day
+        .sessions
+        .iter()
+        .flat_map(|s| &s.actors)
+        .map(|a| a.execution_ms)
+        .sum();
+    assert_eq!(all.agent_ms, sum);
+    assert!(sum > 130 * 60_000);
 }
