@@ -5,7 +5,7 @@ import { api, errorText } from "./api";
 import { alreadyBound, changeBinding, disagreeing, openFor, sessionStart, type When } from "./bindings";
 import { SessionDetail } from "./SessionDetail";
 import { TargetSelect, targetKey } from "./TargetSelect";
-import type { BindingConfig, BindingOp, BindingSubject, PricingInfo, SessionDay, TargetOption } from "./types";
+import type { Binding, BindingConfig, BindingOp, BindingSubject, PricingInfo, SessionDay, TargetOption } from "./types";
 
 /** A target key as a person reads it: the project's name, else the key without its kind. */
 export function targetName(key: string, targets: TargetOption[]): string {
@@ -91,25 +91,34 @@ function SessionTargets({ s, tz, targets, onChanged }: {
   const clash = config && key ? disagreeing(config, repository ? [session, repository] : [session], key, from, replaced) : [];
   const taken = !!config && key !== "" && alreadyBound(config, subject, key, from, replaced);
 
+  /** Binds `to`, or puts `target` in the place of the one binding there is (`old`). */
+  const bind = async (to: BindingSubject, target: string, label: string, old: Binding | undefined, validFrom: number | null) => {
+    if (old) {
+      const r = await changeBinding(api, old, target, when, Date.now());
+      if (r.outcome === "ended") {
+        // Part of it happened: let the day reload, then say what is missing.
+        onChanged(t("bindingEnded", { name: name(old.target) }));
+        throw t("changeHalfDone", { old: name(old.target), name: label, error: errorText(r.error) });
+      }
+      if (r.outcome === "unchanged") throw t("changeNotDone", { old: name(old.target), error: errorText(r.error) });
+      if (r.outcome === "unsure") throw t("changeUnsure", { error: errorText(r.error) });
+    } else {
+      await api.bindingOp({ op: "bind", subject: to, target, valid_from: validFrom });
+    }
+    return t("bindDone", { subject: subjectName(to), name: label });
+  };
   const submit = () =>
     guard(async () => {
-      const done = t("bindDone", { subject: subjectName(subject), name: name(key) });
-      if (replaced) {
-        const r = await changeBinding(api, replaced, key, when, Date.now());
-        if (r.outcome === "ended") {
-          // Part of it happened: let the day reload, then say what is missing.
-          onChanged(t("bindingEnded", { name: name(replaced.target) }));
-          throw t("changeHalfDone", { old: name(replaced.target), name: name(key), error: errorText(r.error) });
-        }
-        if (r.outcome === "unchanged") throw t("changeNotDone", { old: name(replaced.target), error: errorText(r.error) });
-        if (r.outcome === "unsure") throw t("changeUnsure", { error: errorText(r.error) });
-      } else {
-        await api.bindingOp({ op: "bind", subject, target: key, valid_from: start });
-      }
+      const done = await bind(subject, key, name(key), replaced, start);
       setChoice("");
       setOther("");
       return done;
     });
+
+  // A suggestion takes the same way, so that it never disagrees with what the session is bound to.
+  const ofSession = config ? openFor(config, session) : [];
+  const accept = (target: string, label: string) =>
+    guard(() => bind(session, target, label, ofSession[0], config ? sessionStart(config, session, s.first_evidence_at) : s.first_evidence_at));
 
   const note = replaced
     ? subject.kind === "repository" ? t("bindRepoChangeNote", { repo: repoName }) : null
@@ -160,10 +169,10 @@ function SessionTargets({ s, tz, targets, onChanged }: {
           <div className="ctl acts">
             <button
               className="btn p"
-              disabled={busy}
-              onClick={() => run({ op: "bind", subject: session, target: g.target, valid_from: s.first_evidence_at }, t("boundDone", { name: g.label }))}
+              disabled={busy || ofSession.length > 1}
+              onClick={() => void accept(g.target, g.label)}
             >
-              {t("bindAction")}
+              {t(ofSession.length > 0 ? "bindChange" : "bindSet")}
             </button>
             <button className="btn s" disabled={busy} onClick={() => run({ op: "reject", subject: session, target: g.target }, t("rejectedDone", { name: g.label }))}>
               {t("rejectAction")}

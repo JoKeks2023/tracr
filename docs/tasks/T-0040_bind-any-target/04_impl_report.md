@@ -20,11 +20,13 @@ The session sheet could only accept a suggested issue key. It now binds the sess
 
 ## Limits
 - A binding ended "from now on" cannot be moved afterwards. Time before that keeps its target; a correction still changes it.
-- Bind on a suggestion still starts at the first activity, also when the session is or was bound to something else. That makes a conflict; the sheet shows it.
+- Bind on a suggestion takes the same way as the form: it changes the one binding there is, or starts where the last one ended. With several open bindings it is disabled until all but one are ended.
 - A label used only in bindings is not offered under "Used before" (`Reader::targets` reads corrections only).
 
 ## Validation (2026-12-22)
 - `cargo test --locked -p tracr-app --lib --test bindings --test search --test import_invariants`: 21, 14 (5 new), 1 and 7 passed. The "from its start" test fails without the `overlaps` change.
 - `cargo clippy --locked -p tracr-app --all-targets -- -D warnings`, `cargo fmt --check`, `tsc --noEmit`, `vite build`: pass.
 - `changeBinding` run in Node against a stand-in for the backend's rules, with each step refused or stored with an error: 8 cases as expected, never two open bindings. Not kept in the repository, which has no UI test setup.
-- **Not verified:** the sheet in the running app, light and dark theme, a real ledger, the other test suites, the desktop crate's build.
+- Demo app on invented data, driven by a script in its page (German, dark): bind to a free label, change from its start, bind the repository with the warning and the conflict note, end one, accept a suggestion on a bound session; nothing overflows.
+- German texts now say "Zuordnung" throughout; "Bindung" and "gebunden" are gone.
+- **Not verified:** the sheet in the light theme and in English, a real ledger, the error paths in the app.
