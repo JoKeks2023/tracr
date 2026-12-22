@@ -48,13 +48,16 @@ impl ReportingZone {
     pub fn day_of(&self, ms: i64) -> Option<Date> {
         Timestamp::from_millisecond(ms)
             .ok()
-            .map(|t| t.to_zoned(self.tz.clone()).date())
+            .map(|t| t.to_zoned_datetime(self.tz.clone()).date())
     }
 
     /// `[start, end)` of a local day in epoch ms (23 or 25 hours across DST).
     pub fn bounds(&self, day: Date) -> Result<(i64, i64)> {
-        let start = day.to_zoned(self.tz.clone())?.start_of_day()?;
-        let end = day.tomorrow()?.to_zoned(self.tz.clone())?.start_of_day()?;
+        let start = day.to_zoned_datetime(self.tz.clone())?.start_of_day()?;
+        let end = day
+            .tomorrow()?
+            .to_zoned_datetime(self.tz.clone())?
+            .start_of_day()?;
         Ok((
             start.timestamp().as_millisecond(),
             end.timestamp().as_millisecond(),

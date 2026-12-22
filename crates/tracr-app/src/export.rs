@@ -101,7 +101,7 @@ fn row(out: &mut String, values: &[String]) {
 fn local_iso(zone: &ReportingZone, ms: i64) -> String {
     jiff::Timestamp::from_millisecond(ms)
         .map(|t| {
-            t.to_zoned(zone.tz.clone())
+            t.to_zoned_datetime(zone.tz.clone())
                 .strftime("%Y-%m-%dT%H:%M:%S%:z")
                 .to_string()
         })

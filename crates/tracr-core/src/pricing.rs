@@ -121,7 +121,10 @@ impl Catalog {
 
 fn day_ms(d: &str) -> Option<i64> {
     let date: jiff::civil::Date = d.parse().ok()?;
-    let ts = date.to_zoned(jiff::tz::TimeZone::UTC).ok()?.timestamp();
+    let ts = date
+        .to_zoned_datetime(jiff::tz::TimeZone::UTC)
+        .ok()?
+        .timestamp();
     Some(ts.as_millisecond())
 }
 

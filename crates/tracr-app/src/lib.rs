@@ -656,7 +656,7 @@ impl Reader {
     /// `tracr-export_<local date>_<HHMM>` for an everything export.
     pub fn export_folder_name(&self) -> Result<String> {
         let zone = self.reporting_zone()?;
-        let now = jiff::Timestamp::now().to_zoned(zone.tz);
+        let now = jiff::Timestamp::now().to_zoned_datetime(zone.tz);
         Ok(format!("tracr-export_{}", now.strftime("%Y-%m-%d_%H%M")))
     }
 
