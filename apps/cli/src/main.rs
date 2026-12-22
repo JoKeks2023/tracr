@@ -201,7 +201,7 @@ fn hm(ms: i64, zone: &str) -> String {
     use std::str::FromStr;
     let tz = jiff::tz::TimeZone::get(zone).unwrap_or(jiff::tz::TimeZone::UTC);
     jiff::Timestamp::from_millisecond(ms)
-        .map(|t| t.to_zoned(tz).strftime("%H:%M").to_string())
+        .map(|t| t.to_zoned_datetime(tz).strftime("%H:%M").to_string())
         .unwrap_or_else(|_| String::from_str("?").unwrap())
 }
 
