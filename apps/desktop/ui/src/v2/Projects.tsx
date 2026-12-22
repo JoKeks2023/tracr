@@ -268,7 +268,7 @@ export function Projects({
                           <td>
                             {s.label ?? t("noWorkingDir")} <span className="vnote mono">{s.git_branch ?? ""}</span>{" "}
                             <span className="vnote mono">{first && last ? spanLabel(first, last, list.timezone) : ""}</span>
-                            {part && !part.whole && <span className="chip">{t("targetPart")}</span>}
+                            {part && !part.whole && <span className="chip" style={{ marginLeft: 8 }}>{t("targetPart")}</span>}
                           </td>
                           <td>{providerName(s.provider)} <span className="vnote">{[...new Set(s.usage.filter((u) => u.identified).map((u) => modelName(u.model)))].slice(0, 1).join("")}</span></td>
                           <td className="r mono" title={agentHint(time)}>{duration(time.elapsed)}</td>
