@@ -9,7 +9,7 @@ export function TargetSelect({ targets, value, onChange, other, onOther, allowNo
   other: string;
   onOther: (v: string) => void;
   allowNone?: boolean;
-  /** Extra choices before the targets (e.g. "Break"). */
+  /** Extra choices before the targets (e.g. "Break"). One with the value "" replaces the default empty choice. */
   extras?: { value: string; label: string }[];
 }) {
   const groups: [TargetOption["group"], string][] = [
@@ -21,7 +21,7 @@ export function TargetSelect({ targets, value, onChange, other, onOther, allowNo
   return (
     <>
       <select className="select" value={value} onChange={(e) => onChange(e.target.value)} aria-label={t("target")}>
-        <option value="">{allowNone ? t("noTarget") : t("chooseTarget")}</option>
+        {!extras?.some((x) => x.value === "") && <option value="">{allowNone ? t("noTarget") : t("chooseTarget")}</option>}
         {extras?.map((x) => (
           <option key={x.value} value={x.value}>
             {x.label}

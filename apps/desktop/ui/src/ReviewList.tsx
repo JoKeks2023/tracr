@@ -19,6 +19,8 @@ export function ReviewList({ day, targets, onOpen, onClose, onChanged }: {
   const sheetRef = useSheet<HTMLElement>();
   const tz = day.timezone;
   const [busy, setBusy] = useState<number | null>(null);
+  // The row whose target is being typed ("Other…"); it is recorded with the button, not per keystroke.
+  const [typing, setTyping] = useState<{ start: number; text: string } | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -28,11 +30,13 @@ export function ReviewList({ day, targets, onOpen, onClose, onChanged }: {
   const order = { unknown: 0, work: 1, non_work: 2 } as const;
   const atoms = [...day.human.atoms].sort((a, b) => order[a.status] - order[b.status] || a.start - b.start);
   // Count it and put it on a target in one step.
-  const assign = async (a: HumanAtom, key: string) => {
-    if (!key) return;
+  const assign = async (a: HumanAtom, key: string, other = "") => {
+    const reqs = requestsFor(a, a.start, a.end, key, other, "review_list");
+    if (reqs.length === 0) return;
     setBusy(a.start);
     try {
-      await api.correctBatch(requestsFor(a, a.start, a.end, key, "", "review_list"));
+      await api.correctBatch(reqs);
+      setTyping(null);
       onChanged(t("targetSet"));
     } catch (e) {
       onChanged(errorText(e), true);
@@ -88,7 +92,19 @@ export function ReviewList({ day, targets, onOpen, onClose, onChanged }: {
                       {t("breakWord")}
                     </button>
                     <span className="review-assign">
-                      <TargetSelect targets={targets} value="" onChange={(v) => void assign(a, v)} other="" onOther={() => {}} extras={[{ value: "", label: t("reviewAssign") }]} />
+                      <TargetSelect
+                        targets={targets}
+                        value={typing?.start === a.start ? "__other" : ""}
+                        onChange={(v) => (v === "__other" ? setTyping({ start: a.start, text: "" }) : (setTyping(null), void assign(a, v)))}
+                        other={typing?.start === a.start ? typing.text : ""}
+                        onOther={(text) => setTyping({ start: a.start, text })}
+                        extras={[{ value: "", label: t("reviewAssign") }]}
+                      />
+                      {typing?.start === a.start && (
+                        <button className="btn s" disabled={busy !== null || typing.text.trim() === ""} onClick={() => void assign(a, "__other", typing.text)}>
+                          {t("set")}
+                        </button>
+                      )}
                     </span>
                   </span>
                 )}
