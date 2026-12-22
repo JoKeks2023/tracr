@@ -6,7 +6,7 @@ Pulled forward from S4 (reporting §5) at the user's request on 2026-09-30.
   - `tracr export timesheet --from YYYY-MM-DD --to YYYY-MM-DD [--out file.csv]`
   - `tracr export agent-sessions --from … --to … [--out file.csv]`
   - `tracr export all --out <folder>`
-- App: **Export CSV** (header), choose what and the range, then save.
+- App: **Export CSV…** (⌘E, in the menu and the ⌘K palette), choose what and the range, then save.
 
 ## Conventions
 
@@ -31,9 +31,9 @@ One row per **human-time interval** of each day with data. A **reviewed** day ex
 | `counting_basis` | `inferred` (bridged between your prompts; provisional until reviewed) or `user_asserted` (you confirmed it, entered it or timed it) |
 | `duration_basis` | `inferred_continuity`, `user_asserted` or `timer_measured` |
 | `unknown_reason` | `coverage_gap`, `conflicting_evidence` or `unresolved_window` |
-| `target`, `target_key` | What the time was for: your explicit target (category, "Other…", repository), your manual entry's target, or the repository from git context |
+| `target`, `target_key` | What the time was for: your explicit target (category, "Other…", repository), your manual entry's target, the target of a binding, or the repository from git context |
 | `attribution_state` | `confirmed`, `conflicting` or `unattributed` (work rows) |
-| `repository` | Repository key, if the target is a repository |
+| `repository` | Repository key, if the target is a repository (empty for time on a bound issue) |
 | `session_id`, `native_session_id`, `project_label`, `cwd`, `git_branch` | The engaged agent session of inferred work (evidence, not attribution) |
 
 ## `all` (everything)
@@ -50,7 +50,7 @@ A folder with one CSV per data set and a `README.txt`: `sessions`, `agents`, `ag
 
 One row per **reporting day × agent session × actor**. Only days with data are included. A session active on several days has one row per day, and its values are clipped to that day.
 
-Agent execution is **agent time, not human time**. Rows of parallel sessions and subagents overlap in time and may sum to more than the day. The human-time timesheet export follows with the human timeline (S1.4 M2).
+Agent execution is **agent time, not human time**. Rows of parallel sessions and subagents overlap in time and may sum to more than the day. Human time is in the `timesheet` export above.
 
 | Column | Meaning |
 |---|---|
@@ -82,4 +82,6 @@ Agent execution is **agent time, not human time**. Rows of parallel sessions and
 | `provider_reported_cost_recorded_at` | When tracr recorded the figure (the provider states no time) |
 | `derived_as_of` | When the derived data was built |
 
-Estimates are per usage record, from `pricing/catalog.toml` (exact model match, no family guessing). Speed (fast mode) and inference region are not retained from transcripts yet; the estimate assumes standard speed and global routing and says so in its assumptions.
+Estimates are per usage record, from `pricing/catalog.toml` (exact model match, no family guessing). Speed (fast mode) and inference region are priced as Claude Code states them. Records that do not state them, and records imported with 0.12.0 or earlier, are estimated at standard speed and global routing, and the estimate says so in its assumptions. A stated region without a price rule (`us`) is unpriced.
+
+For larger Claude Code sessions the estimate runs below `provider_reported_cost`: context compactions and small helper requests are not in the transcript, so tracr cannot price them and leaves them out. The session's sheet in the app says how many compactions are missing, for Claude Code 2.1.231 to 2.1.281 (the versions checked against samples).

@@ -27,7 +27,7 @@ No certificate or API key is stored in GitHub. The upload, Homebrew and the webs
 Replace `0.9.2` below. Needs at least 8 GB free disk (`df -h /`).
 
 **1. Version and checks**
-- Set the version in the workspace `Cargo.toml`, the crates' path dependencies, `apps/desktop/package.json` and `apps/desktop/src-tauri/tauri.conf.json`, then `cargo update --workspace --offline`.
+- Set the version in the workspace `Cargo.toml`, the crates' path dependencies, `apps/desktop/package.json`, `apps/desktop/src-tauri/tauri.conf.json` and the `pkg-ref version` in `apps/desktop/src-tauri/pkg/distribution.xml`, then `cargo update --workspace --offline`.
 - `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && pnpm --dir apps/desktop typecheck`
 - Commit and push to `main`.
 

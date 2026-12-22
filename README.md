@@ -106,14 +106,14 @@ Estimated API cost · API-equivalent estimate, not spend · catalog 2026-10-24.1
 
 ## Status
 
-tracr is **pre-release** (`0.10.0` is the current [pre-release](https://github.com/JoKeks2023/tracr/releases/tag/v0.10.0)) and built in the open, in vertical slices.
+tracr is **pre-release** (`0.12.0` is the current [pre-release](https://github.com/JoKeks2023/tracr/releases/tag/v0.12.0)) and built in the open, in vertical slices.
 
 | Slice | What | State |
 |---|---|---|
 | **S1** | Evidence, derivation, cost, Codex | Done: Claude Code and Codex import (including compressed Codex rollouts), day view, estimated cost and provider-reported figures, `tracr day`, menu-bar summary |
 | **S2** | Corrections, manual time, review | Implemented: corrections, manual entries and timer, reviewed day revisions, discrepancies. Hands-on validation of the desktop UI is still in progress |
-| **S3** | Projects, mappings, issue suggestions, GitHub and Huly context | Next |
-| **S4** | Export, finalization, deletion, hooks | Planned |
+| **S3** | Projects, mappings, issue suggestions, GitHub and Huly context | In progress: projects, repository mapping, bindings and issue suggestions from branch names work locally; GitHub and Huly context are next |
+| **S4** | Export, finalization, deletion, hooks | CSV export and session hooks exist; finalization and deletion are planned |
 
 The platform target is macOS and Windows. Today the desktop app runs on **macOS**; Windows currently builds the non-UI crates in CI only and makes no parity claim.
 
@@ -125,10 +125,10 @@ The platform target is macOS and Windows. Today the desktop app runs on **macOS*
 
 | Download | For |
 |---|---|
-| [Universal .dmg](https://tracr.jorisconrad.com/download/universal) (17 MB) | any Mac |
-| [Apple Silicon](https://tracr.jorisconrad.com/download/apple-silicon) (8 MB) | M1 and later |
-| [Intel](https://tracr.jorisconrad.com/download/intel) (9 MB) | Macs with an Intel processor |
-| [Installer (.pkg)](https://tracr.jorisconrad.com/download/pkg) (17 MB) | any Mac; installs the app and links `tracr` into `/usr/local/bin` |
+| [Universal .dmg](https://tracr.jorisconrad.com/download/universal) (19 MB) | any Mac |
+| [Apple Silicon](https://tracr.jorisconrad.com/download/apple-silicon) (9 MB) | M1 and later |
+| [Intel](https://tracr.jorisconrad.com/download/intel) (10 MB) | Macs with an Intel processor |
+| [Installer (.pkg)](https://tracr.jorisconrad.com/download/pkg) (19 MB) | any Mac; installs the app and links `tracr` into `/usr/local/bin` |
 
 ### With Homebrew (Apple Silicon and Intel)
 
@@ -170,8 +170,14 @@ tracr sessions                 # every agent session of the day, listed individu
 | `days` · `day` · `sessions` | Look at what was derived |
 | `export` | CSV for agent sessions, human time and cost ([docs/export.md](docs/export.md)) |
 | `sources` · `stats` | Inspect the ledger: cursors, quarantine, gaps, producer versions |
+| `limits` · `hooks` | Show the plan limits and live sessions; switch the opt-in status line tap and session hooks on or off |
 
 The **desktop app** (Tauri 2, React) shows the Day view with the timeline, agent lanes, cost and a quality footer, and handles corrections, manual entries and review. See [apps/desktop/README.md](apps/desktop/README.md).
+
+New since 0.12.0, not in a release yet:
+- **Session search** (Sessions): find the sessions of a day, week or month by name, folder, branch, repository or ID, and filter by provider, project, branch, model, tool, target, subagents and minimum estimated cost. It searches metadata only; there is no full-text search.
+- **Suggestions and bindings:** an issue key in a session's branch name (`tracr-12-checkout`) is suggested in the session's sheet. *Bind* puts your work time in that session on the issue; *Not this* rejects the suggestion for that session for good. A binding never changes how much time is counted. You end it under Settings → Projects; time before the end stays bound.
+- **Setup → Repositories:** which agent instruction files your repositories have, and what looks wrong with them.
 
 To run the desktop app from source:
 
@@ -221,12 +227,12 @@ CI runs formatting, clippy and tests on Linux, builds and tests on macOS, and ch
 
 ## Privacy
 
-tracr never stores prompt text, assistant messages or tool output. It reads structure, timing, model names, token counts and tool names. Provider folders are read only after you approve them, the desktop window has no filesystem, shell or network capability, and nothing leaves your machine. Searching or re-reading message content is therefore deliberately impossible.
+tracr never stores prompt text, assistant messages or tool output. It reads structure, timing, model names, token counts and tool names. Provider folders are read only after you approve them, the desktop window has no filesystem, shell or network capability, and nothing leaves your machine. Searching or re-reading message content is therefore deliberately impossible; the session search looks at metadata only.
 
 Four sources are opt-in and each stores only numbers and names, never text:
 - **Rate limits.** Codex rollouts already carry the plan limits and credits; for Claude Code you can turn on a status line tap that copies the limit figures Claude Code reports into a local file. Turning it off restores your previous status line.
 - **Hooks.** If you switch them on, Claude Code tells tracr when a session starts, waits or stops (event, session id, kind and time only), so the app can show who is waiting for you.
-- **Running sessions and setup.** If you approve your Claude folder, tracr reads the session registry in it (process, state, name, folder) to show running sessions, and shows your Claude Code setup under Setup: names, descriptions, sizes and dates of skills, commands, agents, plugins, hooks and memory files, read on demand and never stored. File contents, environment values, hook command lines and MCP arguments are never shown, and key files in that folder are never opened.
+- **Running sessions and setup.** If you approve your Claude folder, tracr reads the session registry in it (process, state, name, folder) to show running sessions, and shows your Claude Code setup under Setup: names, descriptions, sizes and dates of skills, commands, agents, plugins, hooks and memory files, read on demand and never stored. File contents, environment values, hook command lines and MCP arguments are never shown, and key files in that folder are never opened. Setup → Repositories does not need the Claude folder: it looks at repositories inside the repository folders you approved and shows the size, date and `@path` references of `CLAUDE.md` and `AGENTS.md`, the number of records in `.claude/canon.md` and the server names in `.mcp.json`. Of the plans in an approved Claude folder it shows only number, size and date.
 - **Notifications.** Warnings about limits, cost and waiting sessions are shown by the system; nothing is sent anywhere.
 
 One more switch writes a file, not data: **Open tracr at login** (Settings, off by default) puts one small plist in your own `~/Library/LaunchAgents` that opens the app in the background, so the sensor that notes when you are at the computer runs all day. Turning it off deletes that file.

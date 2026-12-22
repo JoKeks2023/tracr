@@ -60,6 +60,7 @@ CostRecord {                          // conceptual
 - Estimation runs at **request/usage-record granularity** before aggregation, because tier and context-length rules apply per request. Daily totals cannot reconstruct those thresholds (research, costs).
 - Categories are priced according to the provider's definition. Where cached input is part of the input total, fresh input = total − cached. Where the provider reports disjoint categories, each is priced once. Reasoning tokens contained in output are not charged again.
 - **Principle:** unknown categories are unknown. An unknown model or missing price makes the usage **unpriced**, never zero-cost, and it is reported in coverage ("12% of tokens unpriced: model X has no price rule").
+- Requests that the source does not record are not estimated. Claude Code leaves context compactions and small helper requests out of its transcripts, so the estimate runs below Claude Code's own figure on larger sessions ([T-0025](tasks/T-0025_cost-gap/04_impl_report.md)). For Claude Code versions checked against samples, the session view states how many compactions are missing; no amount is invented.
 - A model is never priced by substring similarity to a known model, unless the user explicitly chooses a labeled *scenario*.
 - Arithmetic uses decimal or scaled integers with declared rounding. Values are summed before display rounding, and the original currency is kept (zJay26 precedent, **C**).
 
