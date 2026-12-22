@@ -32,6 +32,7 @@ use tracr_core::copy::{CopyElection, StreamOrder};
 use tracr_core::events::FactKind;
 use tracr_core::evidence::{Facts, TimeQuality};
 use tracr_core::ids::{SourceId, derived_id};
+use tracr_core::manifest::CapabilityManifest;
 use tracr_core::normalize::{
     ActorRef, EventKind, NormEvent, Normalizer, ObservationInput, StreamOutput,
 };
@@ -52,11 +53,18 @@ pub fn normalizers() -> Vec<Arc<dyn Normalizer>> {
     ]
 }
 
-/// The normalizer versions and segment rule a derived store was built with.
+/// The normalizer versions with the producer versions they are validated for,
+/// and the segment rule a derived store was built with. A new validated range
+/// therefore rebuilds the store, and records imported before it are checked
+/// against it too (T-0044).
 fn normalizer_versions() -> String {
-    let mut v: Vec<&str> = normalizers()
+    let mut v: Vec<String> = normalizers()
         .iter()
-        .map(|n| n.normalizer_version())
+        .map(|n| {
+            let ranges = &n.manifest().validated_ranges;
+            let ranges: Vec<String> = ranges.iter().map(|r| r.label()).collect();
+            format!("{}[{}]", n.normalizer_version(), ranges.join(" "))
+        })
         .collect();
     v.sort_unstable();
     format!("{}|{}", v.join(","), SegmentParams::default().rule_ref())
@@ -103,7 +111,11 @@ fn fact_kind(text: &str) -> Option<FactKind> {
 
 /// One observation per record key (the first in file order), each with its
 /// latest fact row. Returns the inputs and the number of skipped versions.
-fn elect_records(rows: &[&FactRow]) -> (Vec<ObservationInput>, u64) {
+///
+/// AD-19: the producer version is checked against the manifest as it is now.
+/// `observation.manifest_range` keeps the result of the import and is not
+/// read here, except that a record without one was never checked.
+fn elect_records(rows: &[&FactRow], manifest: &CapabilityManifest) -> (Vec<ObservationInput>, u64) {
     let mut latest: Vec<&FactRow> = Vec::new();
     for r in rows {
         match latest.last_mut() {
@@ -133,10 +145,10 @@ fn elect_records(rows: &[&FactRow]) -> (Vec<ObservationInput>, u64) {
             occurred_at: r.occurred_at,
             observed_at: r.observed_at,
             producer_version: r.producer_version.clone(),
-            manifest_validated: !r
-                .manifest_range
-                .as_deref()
-                .is_some_and(|m| m.starts_with("unvalidated")),
+            manifest_validated: r.manifest_range.is_none()
+                || manifest
+                    .select(r.producer_version.as_deref())
+                    .is_validated(),
             kind,
             subtype: r.subtype.clone(),
             time_quality: TimeQuality::parse(&r.time_quality).unwrap_or(TimeQuality::Receipt),
@@ -392,7 +404,7 @@ fn read_streams(
                     .or_default() += 1;
                 continue;
             };
-            let (inputs, skipped) = elect_records(&rows);
+            let (inputs, skipped) = elect_records(&rows, n.manifest());
             report.record_versions_not_elected += skipped;
             let Some(session_native) = n.session_of(&stream, &inputs) else {
                 report.streams_skipped += 1;

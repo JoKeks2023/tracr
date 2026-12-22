@@ -36,7 +36,7 @@ Nothing from 2.1.282 to 2.1.315 was available. That gap stays unvalidated, which
 - The real extractor and normalizer over all local transcripts, counts only: nothing quarantined, every record validated except a few that precede the first version in their stream.
 
 ## Open
-1. **Already imported records stay unvalidated.** The ledger stores the check result per record at import (`manifest_range`), and derivation reads that. Past compactions of 2.1.316 to 2.1.355 therefore still show no note. Fixing it means checking the stored producer version again during normalization, which needs a normalizer version bump and one full rebuild. Not done: it changes how AD-19 works.
+1. Already imported records stayed unvalidated. Fixed in [T-0044](../T-0044_recheck-versions/04_impl_report.md).
 2. `claude-opus-5-6` and `claude-sonnet-5-6` had no price rule. Fixed in [T-0043](../T-0043_prices-5.6/04_impl_report.md).
 3. **A few interruption records lack `interruptedMessageId`** and count as prompts. The rule is the same as for older versions.
 

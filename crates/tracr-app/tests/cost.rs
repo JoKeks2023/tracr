@@ -331,6 +331,83 @@ fn current_models_are_priced() {
 }
 
 #[test]
+fn records_imported_before_their_version_was_validated_are_checked_again() {
+    // T-0044: the ledger keeps the import's check result; the figures follow
+    // the ranges of this tracr version, without a new import.
+    let dir = TempDir::new().unwrap();
+    let (data, root) = (dir.path().join("data"), dir.path().join("projects"));
+    let mut a = ClaudeSession::new(A);
+    a.version = "2.1.355".into();
+    let lines = vec![
+        a.prompt("09:00"),
+        a.assistant("09:01", "m1", 10),
+        a.compact_boundary("09:30", 500_000, 20_000),
+    ];
+    write_lines(
+        &root.join("-Users-dev-project").join(format!("{A}.jsonl")),
+        &lines,
+    );
+    let mut app = App::open_writer(&data, Box::new(SystemClock)).unwrap();
+    app.add_root(RootKind::Provider, &root).unwrap();
+    app.import(&mut |_, _| {}).unwrap();
+    app.rebuild().unwrap();
+    drop(app);
+
+    // As 0.12.0 left it: imported as unvalidated, and derived with its range.
+    let old = "unvalidated(2.1.355)->2.1.231..=2.1.281";
+    let ledger = rusqlite::Connection::open(data.join("ledger.sqlite")).unwrap();
+    let trigger: String = ledger
+        .query_row(
+            "SELECT sql FROM sqlite_master WHERE name = 'observation_immutable'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    ledger
+        .execute_batch("DROP TRIGGER observation_immutable")
+        .unwrap();
+    let changed = ledger
+        .execute("UPDATE observation SET manifest_range = ?1", [old])
+        .unwrap();
+    assert!(changed >= 3);
+    ledger.execute_batch(&trigger).unwrap();
+    drop(ledger);
+    let derived = rusqlite::Connection::open(data.join("derived.sqlite")).unwrap();
+    let marks = derived
+        .execute(
+            "UPDATE derived_meta SET value = 'claude-normalize/2,codex-normalize/2' WHERE key = 'normalizers'",
+            [],
+        )
+        .unwrap();
+    assert_eq!(marks, 1);
+    drop(derived);
+
+    // The ordinary update notices the new ranges and rebuilds.
+    let mut app = App::open_writer(&data, Box::new(SystemClock)).unwrap();
+    let report = app.update_derived().unwrap();
+    assert!(
+        !report
+            .diagnostics
+            .contains_key("producer_version_not_fixture_validated"),
+        "{:?}",
+        report.diagnostics
+    );
+    let day = Reader::open(&data).unwrap().day_agents(DAY).unwrap();
+    assert_eq!(day.sessions[0].compactions, 1);
+
+    // The ledger still says what the import found.
+    let kept: i64 = rusqlite::Connection::open(data.join("ledger.sqlite"))
+        .unwrap()
+        .query_row(
+            "SELECT COUNT(*) FROM observation WHERE manifest_range = ?1",
+            [old],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(kept as usize, changed);
+}
+
+#[test]
 fn compactions_are_stated_on_the_session_and_change_no_agent_time() {
     // T-0025/T-0026: a compaction's request is not in the transcript, so the
     // estimate leaves it out and the session says how many there were.

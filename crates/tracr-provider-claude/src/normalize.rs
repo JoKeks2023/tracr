@@ -86,6 +86,10 @@ impl Normalizer for ClaudeNormalizer {
         NORMALIZER_VERSION
     }
 
+    fn manifest(&self) -> &CapabilityManifest {
+        &self.manifest
+    }
+
     fn normalize_stream(&self, stream: &StreamRef, records: &[ObservationInput]) -> StreamOutput {
         let actor = stream_actor(stream, &self.manifest);
         let mut out = StreamOutput::default();

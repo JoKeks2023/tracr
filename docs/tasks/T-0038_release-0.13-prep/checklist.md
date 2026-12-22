@@ -77,5 +77,5 @@ Values come from the output of `sign-release.sh`.
 - [ ] **Menu bar:** icon, popover, right-click menu.
 - [ ] **Native dialogs:** the save panel behind "Export…", the folder panel for approving a folder.
 - [ ] **Real mouse and keyboard, light theme, English interface.** The click-through on 2026-12-22 was driven by a script, in German and dark ([report](../T-0031_ui-polish-2/05_validation_report.md)).
-- [ ] **Compactions with a current Claude Code:** 2.1.316 to 2.1.355 are covered since [T-0041](../T-0041_compaction-versions/04_impl_report.md), for newly imported records. Decide whether records imported earlier should be re-checked too (needs a normalizer version bump and one rebuild).
+- [ ] **Compactions with a current Claude Code:** 2.1.316 to 2.1.355 are covered, also for records imported earlier ([T-0041](../T-0041_compaction-versions/04_impl_report.md), [T-0044](../T-0044_recheck-versions/04_impl_report.md)). Look at one such session with the real ledger.
 - [ ] **Intel:** the Intel build has never run on an Intel Mac.

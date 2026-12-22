@@ -15,6 +15,7 @@ use crate::events::FactKind;
 use crate::evidence::{
     ContextFacts, Facts, ModelSource, SourceKind, TimeQuality, ToolKind, UsageFacts,
 };
+use crate::manifest::CapabilityManifest;
 use crate::time::UtcMillis;
 
 /// Normalized event kinds emitted in S1.3 (a subset of event model §5).
@@ -122,7 +123,8 @@ pub struct ObservationInput {
     pub occurred_at: Option<UtcMillis>,
     pub observed_at: UtcMillis,
     pub producer_version: Option<String>,
-    /// False when the producer version is outside the manifest's validated ranges.
+    /// False when the producer version is outside the validated ranges of the
+    /// current manifest, whatever they were when the record was imported.
     pub manifest_validated: bool,
     pub kind: FactKind,
     pub subtype: Option<String>,
@@ -182,6 +184,10 @@ pub trait Normalizer: Send + Sync {
     fn provider(&self) -> &'static str;
 
     fn normalizer_version(&self) -> &'static str;
+
+    /// The adapter's manifest, which decides whether a record's producer
+    /// version is fixture-validated (AD-19).
+    fn manifest(&self) -> &CapabilityManifest;
 
     /// The native session a stream belongs to (its session unit). A
     /// provider may decide it from the stream's own records, e.g. a child
