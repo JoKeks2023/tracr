@@ -68,6 +68,7 @@ CREATE TABLE usage_record (id TEXT PRIMARY KEY,        -- BLAKE3(provider, strea
   CHECK ((canonical = 1) = (duplicate_of IS NULL)));   -- NULL token column = unknown, 0 = observed zero
 CREATE INDEX usage_record_extent ON usage_record (extent_start);
 CREATE INDEX usage_record_session ON usage_record (session_id);
+CREATE INDEX usage_record_identity ON usage_record (dedup_identity);
 CREATE TABLE usage_record_source (usage_id TEXT NOT NULL, observation_id TEXT NOT NULL,
   PRIMARY KEY (usage_id, observation_id));
 

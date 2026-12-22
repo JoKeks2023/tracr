@@ -852,7 +852,6 @@ fn the_order_in_which_files_are_imported_does_not_matter() {
 /// Codex thread B, its child, and a child of that child. Only the grandchild
 /// grows: the update must not lose anything of B.
 #[test]
-#[ignore = "broken: dirty_sources misses the top session of a grandchild thread"]
 fn a_growing_grandchild_thread_keeps_the_top_session() {
     let w = World::new();
     let data = w.data("ledger");
@@ -885,7 +884,6 @@ fn a_growing_grandchild_thread_keeps_the_top_session() {
 /// The same request (`requestId`, `message.id`) under different record IDs in
 /// two sessions: a rebuild counts its usage once, and so must an update.
 #[test]
-#[ignore = "broken: dirty_sources ignores usage identities shared across sessions"]
 fn usage_shared_without_a_shared_record_is_counted_once_after_an_update() {
     let w = World::new();
     let data = w.data("ledger");
