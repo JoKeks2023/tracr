@@ -24,4 +24,6 @@ A binding moved only human time. Projects now has a second view, **Targets**, wi
 ## Validation (2026-12-22)
 - `tests/targets.rs`: a binding from the middle of a session, a conflict and its end, a mapped and bound project, a deleted project. Each step checks cost, unpriced tokens and agent time against the session list.
 - Demo app on invented data (German, dark), by script: lines equal the session list to the nano-dollar, conflict line, opening a session and going back.
-- **Not verified:** a session split between targets in the app (only in tests), light theme, English, a real ledger.
+- Same data in English and light: a binding ended in the middle of its session. Both parts are marked and add up to the session's former cost.
+- Workspace: clippy and all 277 tests pass, none ignored.
+- **Not verified:** a real ledger.
