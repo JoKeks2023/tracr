@@ -254,10 +254,12 @@ button, select { font: inherit; color: inherit; }
 .kv dt { color: var(--text-muted); }
 .kv dd { margin: 0; overflow-wrap: anywhere; }
 table.data { width: 100%; border-collapse: collapse; font-size: 13px; }
-table.data th { text-align: right; font-weight: 500; color: var(--text-muted); font-size: 12px; padding: 0 0 var(--space-2) var(--space-3); white-space: nowrap; }
+table.data th { text-align: right; font-weight: 500; color: var(--text-muted); font-size: 12px; padding: 0 0 var(--space-2) var(--space-3); vertical-align: bottom; }
 table.data th:first-child, table.data td:first-child { text-align: left; padding-left: 0; }
 table.data td { text-align: right; padding: var(--space-1) 0 var(--space-1) var(--space-3); font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-table.data td:first-child { font-family: var(--font-sans); max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
+/* The name wraps instead of being cut, so the numbers keep their room and the last column stays inside. */
+table.data td:first-child { font-family: var(--font-sans); white-space: normal; overflow-wrap: break-word; }
+table.data td { vertical-align: top; }
 table.data tr + tr td { border-top: 1px solid var(--hairline); }
 .unknown-mark { color: var(--warning-11); margin-left: 2px; }
 .note { font-size: 12px; color: var(--text-muted); margin-top: var(--space-3); }
@@ -350,7 +352,15 @@ table.data tr + tr td { border-top: 1px solid var(--hairline); }
 .review-status { font-size: 13px; line-height: 1.35; }
 .review-row.unknown .review-status { color: var(--text-secondary); }
 .review-row.work .review-status { color: var(--accent-11); }
-.review-actions { display: flex; gap: var(--space-1); padding-right: var(--space-2); }
+/* An open window takes two lines: what it is, then what to do with it. The columns line up and the reason has the full width. */
+.review-row.unknown { flex-wrap: wrap; row-gap: 0; padding-bottom: var(--space-2); }
+.review-row.unknown .review-main { flex-basis: 100%; }
+.review-actions { display: flex; align-items: center; gap: var(--space-2); flex: 1; min-width: 0; padding: 0 var(--space-2); }
+.review-actions .btn { flex: none; }
+.review-assign { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); flex: 1; min-width: 0; }
+.review-assign .select, .review-assign .input { flex: 1; min-width: 8rem; max-width: 100%; }
+.review-assign .input { flex-grow: 2; }
+.review-assign .select { text-overflow: ellipsis; }
 
 /* ---- Timer and manual entries (S2.2) -------------------------------------- */
 
