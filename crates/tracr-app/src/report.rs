@@ -26,7 +26,7 @@ fn min(ms: i64) -> i64 {
 fn clock(ms: i64, tz: &str) -> String {
     let zone = jiff::tz::TimeZone::get(tz).unwrap_or(jiff::tz::TimeZone::UTC);
     jiff::Timestamp::from_millisecond(ms)
-        .map(|t| t.to_zoned(zone).strftime("%H:%M").to_string())
+        .map(|t| t.to_zoned_datetime(zone).strftime("%H:%M").to_string())
         .unwrap_or_else(|_| "?".into())
 }
 

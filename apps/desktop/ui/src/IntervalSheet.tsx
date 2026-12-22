@@ -39,7 +39,7 @@ function targetText(a: HumanAtom): string {
   const at = a.attribution;
   if (!at || a.status !== "work") return "—";
   if (at.state === "confirmed") {
-    return `${at.labels.join(", ")}${at.level === "explicit" ? "" : ` · ${t("fromContext", { level: at.level })}`}`;
+    return `${at.labels.join(", ")}${at.level === "explicit" ? "" : ` · ${at.level === "binding" ? t("fromBinding") : t("fromContext", { level: at.level })}`}`;
   }
   return at.state === "conflicting" ? t("conflictingLabels", { labels: at.labels.join(", ") }) : t("unattributed");
 }

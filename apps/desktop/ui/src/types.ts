@@ -142,7 +142,7 @@ export interface HumanAtom {
   proposals: { at: number; kind: string }[];
   /** Report-target attribution; work only. */
   attribution: {
-    level: "explicit" | "repository" | "worktree" | "none";
+    level: "explicit" | "binding" | "repository" | "worktree" | "none";
     state: "confirmed" | "conflicting" | "unattributed";
     targets: string[];
     labels: string[];
