@@ -151,7 +151,7 @@ A subject can legitimately relate to several targets: one PR closing two issues,
   It must not become PDF Export 3 + Server Fix 3 = human 6, nor an invented 2/1 split.
 - **Per-target views:** counted human total = per-target exclusive + joint + counted work without a resolved target (`unattributed`, `ambiguous`, `conflicting`). Per-target exclusive figures, allocation shares and joint minutes counted once never sum to more than the counted human total; joint minutes shown under several targets are labeled "joint with …" and are never summed across targets ([reporting](reporting.md#human-time-totals-and-parallel-sessions)).
 - Joint time is not exported to a single-issue target without an explicit user split ([time and worklog §9](time-and-worklog.md#9-export-to-external-worklogs), [OQ-P-27](open-questions.md#product-questions)).
-- For **usage/cost**, a turn or session with several targets is allocated by an explicit policy, marked joint, or reported as ambiguous. No automatic equal split. How the usage of a session with several bindings over time is apportioned is **Unresolved** ([OQ-P-17](open-questions.md#product-questions)).
+- For **usage/cost**, a turn or session with several targets is allocated by an explicit policy, marked joint, or reported as ambiguous. No automatic equal split. With several bindings over time, each usage record counts for the target bound when it starts ([OQ-P-17](open-questions.md#product-questions), decided in [T-0045](tasks/T-0045_cost-per-target/04_impl_report.md)).
 
 ## 8. Conflict examples
 

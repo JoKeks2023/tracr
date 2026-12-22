@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 export type RootKind = "provider" | "repository" | "config";
 import type { BindingConfig, BindingOp, ProjectOp, ProjectsView, SessionQuery, SessionSearch, SetupView } from "./types";
-import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, SessionTrace, Limits, ProjectOverview, QuotaPrefs, HooksView, AutostartView, Environment, Analytics, CostAlertPrefs, Fleet, Status, TargetOption } from "./types";
+import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, SessionTrace, Limits, ProjectOverview, QuotaPrefs, HooksView, AutostartView, Environment, Analytics, CostAlertPrefs, Fleet, Status, TargetOption, TargetOverview } from "./types";
 
 // The only way the window reaches tracr: its own commands (AD-12).
 export const api = {
@@ -18,6 +18,7 @@ export const api = {
   limitsTap: (install: boolean) => invoke<void>("limits_tap", { install }),
   /** Sessions of a range grouped by project, repository or none. */
   projectOverview: (from: string, to: string) => invoke<ProjectOverview>("project_overview", { from, to }),
+  targetOverview: (from: string, to: string) => invoke<TargetOverview>("target_overview", { from, to }),
   /** Running Claude Code sessions (registry of the approved home), spend of the last hour, cache life. */
   fleetState: () => invoke<Fleet>("fleet_state"),
   autostartState: () => invoke<AutostartView>("autostart_state"),
