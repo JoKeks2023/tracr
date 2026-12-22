@@ -319,6 +319,9 @@ export function App() {
   }, []);
 
   const canEditNow = status?.collector === "collecting";
+  // After an update of tracr the day views are built anew. Our own collector
+  // does that; if it runs elsewhere or reports an error, show the message.
+  const updating = load.state === "no-derived" && load.message.includes("out of date") && canEditNow && !status?.runtime?.last_error;
   const commands: Command[] = [
     { id: "today", label: t("cmdGoToday"), hint: "⌘1", run: () => setArea("today") },
     { id: "projects", label: t("cmdGoProjects"), hint: "⌘2", run: () => setArea("projects") },
@@ -427,9 +430,18 @@ export function App() {
         {area !== "settings" && load.state === "no-derived" && (
           <div className="body">
             <div className="empty">
-              <h2>{t("nothingDerived")}</h2>
-              <p>{t("nothingDerivedHint")}</p>
-              <p>{load.message}</p>
+              {updating ? (
+                <>
+                  <h2>{t("updatingData")}</h2>
+                  <p>{t("updatingDataHint")}</p>
+                </>
+              ) : (
+                <>
+                  <h2>{t("nothingDerived")}</h2>
+                  <p>{t("nothingDerivedHint")}</p>
+                  <p>{load.message}</p>
+                </>
+              )}
             </div>
           </div>
         )}

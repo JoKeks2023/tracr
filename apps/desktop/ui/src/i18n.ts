@@ -451,6 +451,8 @@ const en = {
   keepRev: "Keep r{rev}",
   keptRev: "Kept r{rev}",
   // empty states
+  updatingData: "Updating your data",
+  updatingDataHint: "This version of tracr calculates your days anew. With a long history this takes a few seconds. Your recorded data stays as it is.",
   nothingDerived: "Nothing derived yet",
   nothingDerivedHint: "The collector builds the day views after its first import. Press Refresh if it takes long.",
   setupTitle: "Approve what tracr may read",
@@ -1253,6 +1255,8 @@ const de: Record<Key, string> = {
   acceptAs: "Übernehmen (r{rev})",
   keepRev: "r{rev} behalten",
   keptRev: "r{rev} behalten",
+  updatingData: "Deine Daten werden aktualisiert",
+  updatingDataHint: "Diese Version von tracr berechnet deine Tage neu. Bei viel Verlauf dauert das ein paar Sekunden. Deine aufgezeichneten Daten bleiben, wie sie sind.",
   nothingDerived: "Noch nichts abgeleitet",
   nothingDerivedHint: "Der Collector baut die Tagesansichten nach dem ersten Import. Mit Aktualisieren geht es schneller.",
   setupTitle: "Freigeben, was tracr lesen darf",
