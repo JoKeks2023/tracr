@@ -491,6 +491,39 @@ async fn session_trace(
         .map_err(err)
 }
 
+#[tauri::command]
+async fn session_files(
+    ctx: tauri::State<'_, Ctx>,
+    session_id: String,
+) -> Result<tracr_app::files::SessionFiles, String> {
+    Reader::open(&ctx.dir()?)
+        .and_then(|r| r.session_files(&session_id))
+        .map_err(err)
+}
+
+/// Shows a file this session changed in Finder, or opens it in the text editor.
+/// As text on purpose: opening a script with its default app could run it.
+#[tauri::command]
+async fn open_changed_file(
+    ctx: tauri::State<'_, Ctx>,
+    session_id: String,
+    path: String,
+    reveal: bool,
+) -> Result<(), String> {
+    let path = Reader::open(&ctx.dir()?)
+        .and_then(|r| r.session_files(&session_id))
+        .and_then(|f| tracr_app::files::changed_path(&f, &path))
+        .map_err(err)?;
+    let done = std::process::Command::new("open")
+        .arg(if reveal { "-R" } else { "-t" })
+        .arg(path)
+        .status()
+        .map_err(|e| e.to_string())?;
+    done.success()
+        .then_some(())
+        .ok_or_else(|| "macOS could not open the file".to_owned())
+}
+
 fn claude_settings() -> Result<PathBuf, String> {
     tracr_app::limits::default_claude_settings().ok_or_else(|| "no home directory".to_owned())
 }
@@ -1616,6 +1649,8 @@ fn main() {
             limits,
             limits_tap,
             session_trace,
+            session_files,
+            open_changed_file,
             refresh,
             export_csv,
             export_everything,

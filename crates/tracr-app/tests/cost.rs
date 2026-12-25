@@ -330,6 +330,106 @@ fn current_models_are_priced() {
     }
 }
 
+/// An assistant record that calls WebSearch, with every token category priced.
+fn search_call(s: &mut ClaudeSession, hhmm: &str, id: &str) -> String {
+    let line = with_usage(s.assistant(hhmm, id, 100), |m| {
+        m["content"][0]["name"] = serde_json::json!("WebSearch");
+        m["usage"]["cache_creation"] = serde_json::json!({ "ephemeral_5m_input_tokens": 100 });
+        m["usage"]["server_tool_use"] = serde_json::json!({ "web_search_requests": 0 });
+    });
+    assert!(line.contains("WebSearch"));
+    line
+}
+
+/// Its result: `Some(n)` with the billed searches, `None` for a failed call.
+fn search_result(s: &mut ClaudeSession, hhmm: &str, id: &str, n: Option<u64>) -> String {
+    let mut v: serde_json::Value =
+        serde_json::from_str(&s.tool_result(hhmm, &format!("toolu_{id}"))).unwrap();
+    v["toolUseResult"] = match n {
+        Some(n) => {
+            serde_json::json!({ "query": "SECRET", "results": [], "durationSeconds": 1, "searchCount": n })
+        }
+        None => serde_json::json!("Error: SECRET"),
+    };
+    v["message"]["content"][0]["is_error"] = serde_json::json!(n.is_none());
+    v.to_string()
+}
+
+#[test]
+fn web_searches_are_priced_from_the_tool_result() {
+    // GH #73: the documented usage field stays 0, the result states the count.
+    let dir = TempDir::new().unwrap();
+    let (data, root) = (dir.path().join("data"), dir.path().join("projects"));
+    let mut a = ClaudeSession::new(A);
+    let twice = search_result(&mut a, "09:04", "s2", Some(3));
+    let mut again: serde_json::Value = serde_json::from_str(&twice).unwrap();
+    again["uuid"] = serde_json::json!("aaaaaaaa-0000-4000-8000-00000000ffff");
+    let lines = vec![
+        a.prompt("09:00"),
+        search_call(&mut a, "09:01", "s1"),
+        search_result(&mut a, "09:02", "s1", Some(1)),
+        search_call(&mut a, "09:03", "s2"),
+        twice,
+        again.to_string(), // the same result again: charged once
+        search_call(&mut a, "09:05", "s3"),
+        search_result(&mut a, "09:06", "s3", None), // failed: nothing to charge
+    ];
+    write_lines(
+        &root.join("-Users-dev-project").join(format!("{A}.jsonl")),
+        &lines,
+    );
+    let mut app = App::open_writer(&data, Box::new(SystemClock)).unwrap();
+    app.add_root(RootKind::Provider, &root).unwrap();
+    app.import(&mut |_, _| {}).unwrap();
+    app.rebuild().unwrap();
+
+    let cost = |data: &Path| {
+        let day = Reader::open(data).unwrap().day_agents(DAY).unwrap();
+        day.sessions[0].cost.clone()
+    };
+    // Three requests of 2,740,000 nano, and 1 + 3 searches of $0.01.
+    let c = cost(&data);
+    assert_eq!(c.amount_nano, Some(3 * 2_740_000 + 4 * 10_000_000));
+    assert_eq!(c.status(), Some("priced"), "{:?}", c.reasons);
+
+    // Imported by an older tracr: the count was not kept. A floor, not a guess.
+    let ledger = rusqlite::Connection::open(data.join("ledger.sqlite")).unwrap();
+    let triggers: Vec<(String, String)> = ledger
+        .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'observation_facts'")
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    for (name, _) in &triggers {
+        ledger
+            .execute_batch(&format!("DROP TRIGGER {name}"))
+            .unwrap();
+    }
+    let changed = ledger
+        .execute(
+            "UPDATE observation_facts SET facts_json = json_remove(facts_json, '$.markers.web_search_count')
+             WHERE facts_json LIKE '%web_search_count%'",
+            [],
+        )
+        .unwrap();
+    assert_eq!(changed, 3);
+    let text: String = ledger
+        .query_row(
+            "SELECT group_concat(facts_json) FROM observation_facts",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(!text.contains("SECRET"), "neither query nor result is kept");
+    drop(ledger);
+    app.rebuild().unwrap();
+    let c = cost(&data);
+    assert_eq!(c.amount_nano, Some(3 * 2_740_000));
+    assert_eq!(c.status(), Some("partially_priced"));
+    assert_eq!(c.reasons, ["web_search_count_not_recorded"]);
+}
+
 #[test]
 fn records_imported_before_their_version_was_validated_are_checked_again() {
     // T-0044: the ledger keeps the import's check result; the figures follow

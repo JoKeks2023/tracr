@@ -78,6 +78,7 @@ export function reasonText(r: string): string {
     cache_write_tier_not_reported: t("rCacheWriteTier"),
     service_tier_unknown: t("rServiceTier"),
     model_unknown: t("rModel"),
+    web_search_count_not_recorded: t("rWebSearch"),
   };
   if (fixed[r]) return fixed[r];
   const [kind, arg] = r.split(/:(.*)/s);

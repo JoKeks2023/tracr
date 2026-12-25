@@ -14,6 +14,7 @@ pub mod derive;
 pub mod derive_human;
 pub mod environment;
 pub mod export;
+pub mod files;
 pub mod fleet;
 pub mod hooks;
 pub mod limits;
@@ -824,6 +825,23 @@ impl Reader {
     /// One session laid out in time: actors, prompts, tool calls, request sizes.
     pub fn session_trace(&self, session_id: &str) -> Result<trace::SessionTrace> {
         trace::session_trace(&self.derived()?, &self.reporting_zone()?, session_id)
+    }
+
+    /// The files a session changed, with their diffs. Read on demand from the
+    /// approved provider folders, never stored (T-0051).
+    pub fn session_files(&self, session_id: &str) -> Result<files::SessionFiles> {
+        let roots: Vec<PathBuf> = self
+            .provider_roots()?
+            .into_iter()
+            .map(PathBuf::from)
+            .collect();
+        files::session_files(
+            &self.conn,
+            &self.derived()?,
+            &roots,
+            self.reporting_zone()?.name,
+            session_id,
+        )
     }
 
     /// Limit figures the providers reported (percent of a window), newest known.

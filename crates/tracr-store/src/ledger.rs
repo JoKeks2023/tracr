@@ -172,6 +172,24 @@ pub fn upsert_locator(conn: &Connection, l: &LocatorRow) -> Result<()> {
     Ok(())
 }
 
+/// Sources of one provider session (its main stream and its subagents), with
+/// what discovery recorded about the stream.
+pub fn sources_of_native_session(
+    conn: &Connection,
+    kind: &str,
+    native_session: &str,
+) -> Result<Vec<(SourceId, String)>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, stream_meta FROM source
+         WHERE kind = ?1 AND json_extract(stream_meta, '$.native_session') = ?2
+         ORDER BY stream_key",
+    )?;
+    let rows = stmt.query_map([kind, native_session], |r| {
+        Ok((SourceId::new(r.get::<_, String>(0)?), r.get(1)?))
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
 /// Locators of a source, most recently seen first.
 pub fn locators(conn: &Connection, source_id: &SourceId) -> Result<Vec<LocatorRow>> {
     let mut stmt = conn.prepare(

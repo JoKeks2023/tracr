@@ -166,6 +166,12 @@ impl PriceStatus {
     }
 }
 
+/// `tool_charges` key: billed web searches.
+pub const WEB_SEARCH_REQUESTS: &str = "web_search_requests";
+/// `tool_charges` key: calls that searched the web without a recorded count.
+/// Never priced; it makes the estimate a floor.
+pub const WEB_SEARCH_COUNT_UNKNOWN: &str = "web_search_count_unknown";
+
 /// The estimate of one usage record under one pricing revision.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Estimate {
@@ -305,6 +311,10 @@ pub fn estimate(catalog: &Catalog, u: &PricedUsage<'_>) -> Estimate {
     }
     for (key, &n) in u.tool_charges.into_iter().flatten() {
         if n == 0 {
+            continue;
+        }
+        if key == WEB_SEARCH_COUNT_UNKNOWN {
+            acc.reasons.push("web_search_count_not_recorded".into());
             continue;
         }
         match rule
