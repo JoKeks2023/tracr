@@ -433,6 +433,17 @@ fn settings_path(given: &Option<PathBuf>) -> Result<PathBuf> {
 }
 
 fn main() -> Result<()> {
+    run().map_err(|e| {
+        let text = format!("{e:#}");
+        if text.contains("derived store") {
+            anyhow!("{text}; run `tracr rebuild`")
+        } else {
+            e
+        }
+    })
+}
+
+fn run() -> Result<()> {
     let cli = Cli::parse();
     let dir = data_dir(&cli)?;
     match &cli.command {

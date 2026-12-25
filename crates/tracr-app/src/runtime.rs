@@ -156,6 +156,8 @@ pub struct RuntimeStatus {
     pub last_rebuild: Option<i64>,
     pub last_error: Option<String>,
     pub sensor: String,
+    /// The file an import is at and how many there are, while one runs.
+    pub import: Option<(u64, u64)>,
 }
 
 /// The writer side: owns the app, the run and the device tracker.
@@ -249,9 +251,17 @@ impl Collector {
         if read_roots(&self.app.conn, RootKind::Provider)?.is_empty() {
             return Ok(0);
         }
+        let status = self.status.clone();
+        let show = |at: Option<(u64, u64)>| {
+            if let Ok(mut s) = status.lock() {
+                s.import = at;
+            }
+        };
         let r = self
             .app
-            .reconcile_all(&mut self.run, trigger, &mut |_, _| {})?;
+            .reconcile_all(&mut self.run, trigger, &mut |i, n| show(Some((i, n))));
+        show(None);
+        let r = r?;
         if r.inserted > 0 || r.new_sources > 0 {
             self.dirty = true;
         }
@@ -417,6 +427,9 @@ impl Collector {
             file_identity: &*self.app.fid,
         };
         for cwd in cwds {
+            if self.app.cancel.load(Ordering::Relaxed) {
+                break;
+            }
             if self
                 .last_probe
                 .get(&cwd)
@@ -709,7 +722,10 @@ impl Runtime {
     /// process holds the lock (AD-03).
     pub fn start(data_dir: &Path, client: &'static str) -> Result<Self> {
         install_panic_log(data_dir);
-        let app = App::open_writer(data_dir, Box::new(SystemClock))?.with_client(client);
+        let stop = Arc::new(AtomicBool::new(false));
+        let app = App::open_writer(data_dir, Box::new(SystemClock))?
+            .with_client(client)
+            .cancel_with(stop.clone());
         let sensor: Box<dyn DeviceSensor> = device_sensor();
         let sensor_available = sensor.sample(SystemClock.now()).idle_ms.is_some();
         let mut collector = Collector::begin(app, client, sensor_available)?;
@@ -723,7 +739,6 @@ impl Runtime {
             .collect();
 
         let (jobs, rx): (Sender<Job>, Receiver<Job>) = mpsc::channel();
-        let stop = Arc::new(AtomicBool::new(false));
 
         // Filesystem hints: collected here, flushed by the timer (debounce).
         let pending: Arc<Mutex<HashSet<PathBuf>>> = Arc::new(Mutex::new(HashSet::new()));
@@ -889,7 +904,9 @@ impl Runtime {
         }
     }
 
-    /// Stops the threads and writes `coverage_ended`.
+    /// Stops the threads and writes `coverage_ended`. A running import or full
+    /// rebuild ends early and goes on at the next start, so this does not take
+    /// as long as they do.
     pub fn stop(mut self, reason: &str) {
         self.stop.store(true, Ordering::SeqCst);
         let _ = self.jobs.send(Job::Stop(reason.to_owned()));

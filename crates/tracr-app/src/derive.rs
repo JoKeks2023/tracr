@@ -22,6 +22,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Context, Result};
 use rusqlite::Connection;
@@ -184,12 +185,21 @@ fn basename(path: &str) -> String {
 
 /// Rebuilds `derived.sqlite` in `data_dir` from `ledger` into a fresh file.
 /// The caller holds `tracr.lock`.
-pub fn rebuild(ledger: &Connection, data_dir: &Path, as_of: UtcMillis) -> Result<RebuildReport> {
+///
+/// Stops with an error soon after `cancel` is set; the installed store stays.
+pub fn rebuild(
+    ledger: &Connection,
+    data_dir: &Path,
+    as_of: UtcMillis,
+    cancel: &AtomicBool,
+) -> Result<RebuildReport> {
     let mut conn = derived::create_next(data_dir)?;
     let mut report = RebuildReport::default();
-    let streams = read_streams(ledger, None, &mut report)?;
-    let report = derive_into(ledger, &mut conn, as_of, streams, false, report)?;
+    let streams = read_streams(ledger, None, &mut report, cancel)?;
+    let report = derive_into(ledger, &mut conn, as_of, streams, false, report, cancel)?;
     drop(conn);
+    // Also when nothing was read yet: an empty store would look finished.
+    go_on(cancel)?;
     derived::install_next(data_dir).context("install derived store")?;
     Ok(report)
 }
@@ -219,8 +229,19 @@ pub fn update(
     }
     let mut report = RebuildReport::default();
     let streams = dirty_streams(ledger, &conn, watermark, &mut report)?;
-    let report = derive_into(ledger, &mut conn, as_of, streams, true, report)?;
+    let report = derive_into(ledger, &mut conn, as_of, streams, true, report, &NEVER)?;
     Ok(Some(report))
+}
+
+/// An update in place is short and is never stopped halfway.
+static NEVER: AtomicBool = AtomicBool::new(false);
+
+fn go_on(cancel: &AtomicBool) -> Result<()> {
+    anyhow::ensure!(
+        !cancel.load(Ordering::Relaxed),
+        "stopped before it was done"
+    );
+    Ok(())
 }
 
 /// Which sources are derived together: those of one native session, and a
@@ -329,7 +350,7 @@ fn dirty_streams(
         if added.is_empty() {
             break;
         }
-        let new = read_streams(ledger, Some(&added), report)?;
+        let new = read_streams(ledger, Some(&added), report, &NEVER)?;
         let mut identities: BTreeMap<usize, BTreeSet<&str>> = BTreeMap::new();
         for s in &new {
             let ids = s.output.usage.iter().filter_map(|u| u.identity.as_deref());
@@ -362,6 +383,7 @@ fn read_streams(
     ledger: &Connection,
     sources: Option<&[String]>,
     report: &mut RebuildReport,
+    cancel: &AtomicBool,
 ) -> Result<Vec<Stream>> {
     let normalizers = normalizers();
     let mut streams: Vec<Stream> = Vec::new();
@@ -388,6 +410,7 @@ fn read_streams(
             by_source.entry(r.source_id.as_str()).or_default().push(r);
         }
         for (source_id, rows) in by_source {
+            go_on(cancel)?;
             let Some(source) = known.get(source_id) else {
                 report.streams_skipped += 1;
                 continue;
@@ -444,6 +467,7 @@ fn derive_into(
     streams: Vec<Stream>,
     in_place: bool,
     mut report: RebuildReport,
+    cancel: &AtomicBool,
 ) -> Result<RebuildReport> {
     let normalizers = normalizers();
     let pricing = crate::pricing::bundled();
@@ -525,6 +549,7 @@ fn derive_into(
             w.clear_human()?;
         }
         for ((ni, machine, native), members) in &sessions {
+            go_on(cancel)?;
             let n = &normalizers[*ni];
             let provider = n.provider();
             let session_id = derived_id("ses_", &[provider, machine, native]);

@@ -21,6 +21,7 @@ const PANES: { id: Pane; label: "stSources" | "projects" | "timeZone" | "quotaTi
 
 function collectorText(c: Status["collector"]): string {
   return {
+    starting: t("collectorStarting"),
     collecting: t("collecting"),
     stalled: t("collectorStalled"),
     elsewhere: t("collectorElsewhere"),

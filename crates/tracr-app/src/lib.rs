@@ -33,6 +33,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, TryLockError};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Context, Result, anyhow, bail};
 use rusqlite::Connection;
@@ -125,6 +126,8 @@ pub struct App {
     fid: Box<dyn FileIdentity>,
     registry: Registry,
     client: &'static str,
+    /// Set to end a running import or rebuild early; see `cancel_with`.
+    cancel: Arc<AtomicBool>,
     _lock: File,
 }
 
@@ -224,8 +227,17 @@ impl App {
             fid,
             registry: registry(),
             client: CLIENT,
+            cancel: Arc::default(),
             _lock: lock,
         })
+    }
+
+    /// Lets another thread end a running import or full rebuild early by
+    /// setting `flag`. The import stops between two files, and the next one
+    /// goes on from there; a rebuild that is stopped installs nothing.
+    pub fn cancel_with(mut self, flag: Arc<AtomicBool>) -> Self {
+        self.cancel = flag;
+        self
     }
 
     /// Names the host in user actions and runs (`tracr-cli`, `tracr-desktop`).
@@ -507,6 +519,9 @@ impl App {
         sources.sort_by(|a, b| (a.0, &a.1.stream_key).cmp(&(b.0, &b.1.stream_key)));
         let total = sources.len() as u64;
         for (i, (_, source)) in sources.iter().enumerate() {
+            if self.cancel.load(Ordering::Relaxed) {
+                break;
+            }
             progress(i as u64 + 1, total);
             match reconcile(
                 &mut self.conn,
@@ -562,7 +577,7 @@ impl App {
 impl App {
     /// Rebuilds `derived.sqlite` from the ledger (§3.1). Only the lock holder rebuilds.
     pub fn rebuild(&mut self) -> Result<derive::RebuildReport> {
-        derive::rebuild(&self.conn, &self.data_dir, self.clock.now())
+        derive::rebuild(&self.conn, &self.data_dir, self.clock.now(), &self.cancel)
     }
 
     /// Brings `derived.sqlite` up to date: an in-place update of the dirty
@@ -651,7 +666,7 @@ impl Reader {
 
     fn derived(&self) -> Result<Connection> {
         tracr_store::derived::open_read_only(&self.data_dir)?
-            .ok_or_else(|| anyhow!("no derived store yet; run `tracr rebuild`"))
+            .ok_or_else(|| anyhow!("no derived store yet"))
     }
 
     /// `tracr-export_<local date>_<HHMM>` for an everything export.

@@ -119,6 +119,11 @@ export function App() {
   const loadDays = useCallback(async (keep?: string | null) => {
     const status = await api.status();
     setStatus(status);
+    // The approved folders may not be readable yet while the ledger is brought up to date.
+    if (status.collector === "starting") {
+      setLoad((old) => (old.state === "ready" ? old : { state: "no-derived", message: "" }));
+      return;
+    }
     if (status.approved_roots.length === 0) {
       setLoad({ state: "setup" });
       return;
@@ -319,6 +324,13 @@ export function App() {
   }, []);
 
   const canEditNow = status?.collector === "collecting";
+  // No day views yet. Our own collector builds them, after the first import
+  // or an update of tracr. Only if it does not run or reports an error is
+  // there something to do, and that is a button here, never a command (T-0047).
+  const outdated = load.state === "no-derived" && load.message.includes("out of date");
+  const building = status?.collector === "starting" || (canEditNow && !status?.runtime?.last_error);
+  const reading = status?.runtime?.import ?? null;
+  const problem = status?.collector === "elsewhere" ? t("elsewhereHint") : (status?.runtime?.last_error ?? status?.collector_detail ?? null);
   const commands: Command[] = [
     { id: "today", label: t("cmdGoToday"), hint: "⌘1", run: () => setArea("today") },
     { id: "projects", label: t("cmdGoProjects"), hint: "⌘2", run: () => setArea("projects") },
@@ -361,7 +373,7 @@ export function App() {
             {status && (
               <span className="live">
                 <i className={`sdot ${status.collector}`} />
-                {status.collector === "collecting" ? t("collecting") : status.collector === "stalled" ? t("collectorStalled") : status.collector === "elsewhere" ? t("collectorElsewhere") : status.collector === "stopped" ? t("collectorStopped") : t("collectorNone")}
+                {status.collector === "collecting" ? t("collecting") : status.collector === "starting" ? t("collectorStarting") : status.collector === "stalled" ? t("collectorStalled") : status.collector === "elsewhere" ? t("collectorElsewhere") : status.collector === "stopped" ? t("collectorStopped") : t("collectorNone")}
               </span>
             )}
             {canEditNow && (
@@ -427,9 +439,22 @@ export function App() {
         {area !== "settings" && load.state === "no-derived" && (
           <div className="body">
             <div className="empty">
-              <h2>{t("nothingDerived")}</h2>
-              <p>{t("nothingDerivedHint")}</p>
-              <p>{load.message}</p>
+              {status?.collector === "starting" ? (
+                <h2>{t("appStarting")}</h2>
+              ) : building ? (
+                <>
+                  <h2>{t(outdated ? "updatingData" : "firstImport")}</h2>
+                  <p>{t(outdated ? "updatingDataHint" : "firstImportHint")}</p>
+                  {reading && <p className="muted">{t("importAt", { at: reading[0], of: reading[1] })}</p>}
+                </>
+              ) : (
+                <>
+                  <h2>{t("nothingDerived")}</h2>
+                  <p>{t("nothingDerivedHint")}</p>
+                  {problem && <p className="muted">{problem}</p>}
+                  <button className="btn" disabled={busy} onClick={() => void refresh()}>{t("deriveNow")}</button>
+                </>
+              )}
             </div>
           </div>
         )}

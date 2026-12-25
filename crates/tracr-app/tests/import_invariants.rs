@@ -364,7 +364,7 @@ fn assert_equals_rebuild(data: &Path, what: &str) {
         )
         .unwrap();
     let as_of = view(data).derived_as_of.expect("derived");
-    tracr_app::derive::rebuild(&ledger, copy.path(), UtcMillis(as_of)).unwrap();
+    tracr_app::derive::rebuild(&ledger, copy.path(), UtcMillis(as_of), &false.into()).unwrap();
     assert_same_view(&json(&view(data)), &json(&view(copy.path())), what);
     assert_same_rows(&dump(data), &dump(copy.path()), what);
 }

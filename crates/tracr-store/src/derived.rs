@@ -97,7 +97,7 @@ pub fn open_read_only(data_dir: &Path) -> Result<Option<Connection>> {
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     if version != DERIVED_SCHEMA_VERSION {
         return Err(StoreError::Invalid(format!(
-            "derived store out of date (schema v{version}, this build v{DERIVED_SCHEMA_VERSION}); rebuild pending: run `tracr rebuild`"
+            "derived store out of date (schema v{version}, this build v{DERIVED_SCHEMA_VERSION})"
         )));
     }
     Ok(Some(conn))
