@@ -1,6 +1,6 @@
 # Checklist: release 0.13.0
 
-**Not approved.** Section 1 is done on the local branch `release-0.13.0` (2026-12-25). Nothing is tagged or published. Steps follow [docs/release.md](../../release.md). Line numbers are those of `9800a52`.
+**Approved on 2026-12-25.** Published without a PKG. Steps follow [docs/release.md](../../release.md). Line numbers are those of `9800a52`.
 
 **Starting point:** 0.12.0 is tag `v0.12.0` = `50a3479` (merge of #43, 2026-11-05), confirmed by the remote tag and `gh release view v0.12.0`.
 

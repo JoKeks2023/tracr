@@ -1,6 +1,6 @@
-# tracr 0.13.0: draft release notes
+# tracr 0.13.0: release notes
 
-**Draft. The release is not approved.** Range: `v0.12.0` (`50a3479`, 2026-11-05) to the branch `release-0.13.0` (2026-12-25), which is not merged yet.
+Approved on 2026-12-25. Range: `v0.12.0` (`50a3479`, 2026-11-05) to `v0.13.0` (`adb7d07`).
 
 Earlier releases used GitHub's generated list only (0.9.0 had a short text above it). The text below goes above that list. The sources in square brackets are for review; remove them before publishing.
 
@@ -57,6 +57,8 @@ Pre-release. macOS (Apple Silicon and Intel).
 
 ## Known limits
 
+- There is no installer package (.pkg) this time. Use a .dmg or Homebrew. [T-0059]
+- The cost estimate leaves out Claude's web searches, which are billed per search. This is fixed for the next version (#73). [T-0050]
 - An issue key is a plain label. It is not linked to GitHub or Huly. [T-0023]
 - Projects groups agent tokens and cost by repository. Only its Targets view follows bindings. [T-0045]
 - Session search looks at metadata only, because tracr does not store prompts or answers. Sessions without a price never match a cost filter. [T-0024]
