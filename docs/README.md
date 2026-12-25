@@ -19,6 +19,7 @@ The specification of tracr, derived from the reviewed research package in [resea
 | [project-and-agent-setup.md](project-and-agent-setup.md) | Later-phase setup diagnostics: facts vs diagnostics vs actions; Canon left undefined |
 | [reporting.md](reporting.md) | Daily diary/report content, provenance classes, human-time totals with parallel sessions, finalization, streaks, contribution calendar |
 | [walkthroughs.md](walkthroughs.md) | Specification walkthroughs: manual-only work, A→B→A with a possible break, parallel sessions, mixed providers, metadata-only rebuild, missed watcher notification, unknown actor identity, changed derivation with a prior correction |
+| [roadmap.md](roadmap.md) | What comes next: everything Claudoscope can do, in stages |
 | [mvp.md](mvp.md) | MVP scope, deferred capabilities and reasons, platform target and delivery staging, exit criteria |
 | [requirements.md](requirements.md) | Requirement IDs with phase tags |
 | [open-questions.md](open-questions.md) | Unresolved product, architecture and integration questions (OQ-P / OQ-A / OQ-I), with declared defaults marked |

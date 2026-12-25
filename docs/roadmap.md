@@ -1,0 +1,68 @@
+# Roadmap
+
+**Goal (product owner, 2026-12-25):** in the end tracr can also do everything the native [Claudoscope](https://github.com/cordwainersmith/Claudoscope) can, next to what only tracr has: your own working time, review, targets, quota and Codex.
+
+Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and tracr 0.13.0. The order is a proposal. There are no dates.
+
+## Rules for all of it
+- **Content is read on demand and not stored.** Chat and diffs are read from the approved folders when you open them. The ledger keeps metadata only ([T-0015](tasks/T-0015_ai-workbench/00_brief.md)).
+- **Nothing leaves the Mac.** The one exception is the update check, and it can be switched off.
+- **tracr changes `~/.claude` only on your click,** with a backup first and a way back. This applies to stage 5 and replaces the default "no installer" of T-0015.
+- **Codex too,** wherever its files contain the information.
+- No code is taken from Claudoscope (MIT), only the ideas.
+
+## Stage 1: see what the agent did
+| Item | Today |
+|---|---|
+| Web searches in the cost estimate (#73) | done, [T-0050](tasks/T-0050_web-search-cost/04_impl_report.md) |
+| Files tab: changed files with a diff per edit, subagents included, open and show in Finder, copy patch | missing |
+| Chat view: conversation, tool calls and results, cost per answer, focus mode | missing |
+| Search inside an open conversation | missing |
+| Trace: failed and blocked calls, subagent branches, cumulative cost, jump to the chat | simple trace |
+| Context: share of the model's window, what fills it (system, tools, MCP, conversation) | sizes and compactions |
+| Tools: error rate, files touched | counts only |
+| Worktree, fork, pull request and Claude's own title on a session | in part |
+
+## Stage 2: react while it runs
+| Item | Today |
+|---|---|
+| Jump to the terminal tab of a session (Ghostty, iTerm2, Terminal), also from a notice and by a system-wide shortcut | copies the resume command |
+| Wait timer, time in state, last tool call and "bypass" mark on the cards | in part |
+| Budget per agent, 24-hour activity | missing |
+| Mute a project, quiet hours, sound | missing |
+| Background jobs and task lists | missing |
+| Read-only MCP server, off by default: ask Claude about time, sessions and cost | missing |
+
+## Stage 3: understand usage
+| Item | Today |
+|---|---|
+| Permissions: what was allowed, blocked or refused, and why | missing |
+| Cost by effort, skill, MCP tool and subagent type | missing |
+| Model fallbacks | missing |
+| Insights from `/insights` (outcome, friction) | missing |
+| Hook runs: count, failures, duration | missing |
+| Vertex AI prices | missing |
+| Cowork sessions | missing |
+
+## Stage 4: check the setup
+| Item | Today |
+|---|---|
+| Read the content of skills, commands, agents, memory, plans and canon | names and facts only |
+| Project level `.claude/`, plugin components, MCP sign-in state | in part |
+| Rules: 72 plus drift checks in Claudoscope, among them settings, sessions, plugins, canon | 17 rules |
+| Secret scan: whole history and live alerts. Only the rule and the place are kept, never the secret | missing |
+
+## Stage 5: change the setup
+| Item | Today |
+|---|---|
+| Hardening baseline: permission rules, hooks, trusted sources, drift checks, revert and uninstall | missing |
+| Agent routing: agents for cheaper models, revert and uninstall | missing |
+| Switch canon on and off per project | missing |
+
+## Any time
+- Update inside the app, check can be switched off
+- Share card of a session as an image, without text from the transcript
+- Choose light or dark in the settings, single-colour menu bar icon
+
+## Only in tracr, and staying
+Your own working time, timer, corrections and day review; bindings, targets and cost per issue; plan limits with a forecast; Codex; CSV export; the Intel build. Still open there: GitHub and Huly context, finalizing and deleting, Windows ([mvp.md](mvp.md)).
