@@ -1,0 +1,27 @@
+# Context window per model, entered by hand from the page below. Claude Code
+# does not record the window; Codex does, so no Codex model is listed here.
+# A model that is not listed has no known window, and no percentage is shown.
+# Kept apart from catalog.toml: a change here must not re-price anything.
+
+source = "https://platform.claude.com/docs/en/models/overview"
+fetched_at = "2026-12-25"
+# "1M tokens is roughly [...] 2.5M Unicode characters on the current tokenizer"
+chars_per_token = 2.5
+
+[[windows]]
+tokens = 1000000
+models = [
+  "claude-fable-5-2", "claude-fable-5-1", "claude-fable-5",
+  "claude-mythos-5-2", "claude-mythos-5-1", "claude-mythos-5",
+  "claude-opus-5-6", "claude-opus-5-5", "claude-opus-5",
+  "claude-opus-4-8", "claude-opus-4-7", "claude-opus-4-6",
+  "claude-sonnet-5-6", "claude-sonnet-5-5", "claude-sonnet-5", "claude-sonnet-4-6",
+  "claude-haiku-5-5",
+]
+
+[[windows]]
+tokens = 200000
+models = [
+  "claude-opus-4-5", "claude-opus-4-1", "claude-opus-4",
+  "claude-sonnet-4-5", "claude-sonnet-4", "claude-haiku-4-5",
+]

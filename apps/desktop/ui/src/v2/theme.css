@@ -336,3 +336,6 @@
 .v2 .out { list-style: none; margin: 0 0 8px; padding: 0; }
 .v2 .out li { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 12px; }
 .v2 .out li .btn { margin-left: auto; }
+
+/* Context window (T-0054) */
+.v2 .facts dd small { font-size: 13px; font-weight: 400; color: var(--mute); }
