@@ -20,7 +20,7 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 | Files tab: mark files that changed on disk afterwards | missing |
 | Chat view: conversation, tool calls and results, cost per answer | done (Codex without cost per answer), [T-0052](tasks/T-0052_session-chat/04_impl_report.md) |
 | Chat view: focus mode | done, [T-0055](tasks/T-0055_chat-focus/04_impl_report.md) |
-| Chat view: Markdown | missing |
+| Chat view: Markdown | done, [T-0056](tasks/T-0056_chat-markdown/04_impl_report.md) |
 | Search inside an open conversation | done, [T-0052](tasks/T-0052_session-chat/04_impl_report.md) |
 | Trace: failed, blocked and refused calls, cumulative cost, jump to the chat | done for Claude Code, [T-0053](tasks/T-0053_tool-outcomes/04_impl_report.md) |
 | Trace: which call started which subagent | lanes only; the chat links them |

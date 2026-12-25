@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errorText } from "./api";
 import { compact, hhmm, modelName, money, shortId } from "./format";
 import { t } from "./i18n";
+import { Markdown } from "./Markdown";
 import { OUTCOME_LABEL } from "./SessionInsights";
 import type { ChatItem, ChatPage, ChatUsage } from "./types";
 
@@ -108,7 +109,12 @@ function Entry({ item, term, focused, tz, currency, load, openAgent }: {
       </div>
       {open && (
         <div className="ch-body">
-          {shown.text && <div className={tool ? "ch-text ch-code" : "ch-text"}><Marked text={shown.text} term={term} /></div>}
+          {shown.text &&
+            (item.kind === "answer" || item.kind === "summary" ? (
+              <Markdown text={shown.text} mark={(s) => <Marked text={s} term={term} />} />
+            ) : (
+              <div className={tool ? "ch-text ch-code" : "ch-text"}><Marked text={shown.text} term={term} /></div>
+            ))}
           {item.images > 0 && <p className="vnote">{item.images === 1 ? t("chatImage") : t("chatImages", { n: item.images })}</p>}
           {tool && tool.result === null && <p className="vnote">{t("chatNoResult")}</p>}
           {tool?.result && <div className="ch-text ch-code ch-result"><Marked text={tool.result} term={term} /></div>}
