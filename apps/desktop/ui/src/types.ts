@@ -457,6 +457,45 @@ export interface TracePoint {
   cache_read: number | null;
   output: number | null;
 }
+export interface DiffHunk {
+  /** 0 when the transcript does not state where the text was. */
+  old_start: number;
+  old_lines: number;
+  new_start: number;
+  new_lines: number;
+  /** Each line starts with " ", "+" or "-". */
+  lines: string[];
+}
+
+export interface FileEdit {
+  at: number | null;
+  agent: string | null;
+  kind: "create" | "overwrite" | "edit";
+  user_modified: boolean;
+  added: number;
+  removed: number;
+  hunks: DiffHunk[];
+  omitted: number;
+}
+
+export interface ChangedFile {
+  path: string;
+  label: string;
+  created: boolean;
+  added: number;
+  removed: number;
+  edits: FileEdit[];
+}
+
+/** What a session changed in files; read on demand, never stored. */
+export interface SessionFiles {
+  session_id: string;
+  timezone: string;
+  supported: boolean;
+  files: ChangedFile[];
+  unreadable: number;
+}
+
 export interface SessionTrace {
   session_id: string;
   timezone: string;
