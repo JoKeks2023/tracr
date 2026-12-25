@@ -118,6 +118,8 @@ impl Ctx {
     fn start_runtime(&self) {
         let Ok(dir) = self.dir() else { return };
         if self.approved_roots().is_empty() {
+            let result = keep_history_readable(&dir).err().map(|e| format!("{e:#}"));
+            *self.runtime_error.lock().expect("error lock") = result;
             return;
         }
         if self.runtime.lock().expect("runtime lock").is_some() {
@@ -139,6 +141,18 @@ impl Ctx {
             rt.stop(reason);
         }
     }
+}
+
+/// Without approved folders no collector runs, but what was imported stays
+/// (GH #64). Brings it up to date if this version cannot read it as it is.
+fn keep_history_readable(dir: &std::path::Path) -> anyhow::Result<()> {
+    if !dir.join("ledger.sqlite").exists() || Reader::open(dir).and_then(|r| r.days()).is_ok() {
+        return Ok(());
+    }
+    App::open_writer(dir, Box::new(SystemClock))?
+        .with_client(CLIENT)
+        .update_derived()?;
+    Ok(())
 }
 
 /// Approved roots are stored resolved (`add_root` canonicalizes), while a

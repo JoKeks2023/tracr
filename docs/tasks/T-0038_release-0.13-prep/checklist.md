@@ -1,16 +1,16 @@
 # Checklist: release 0.13.0
 
-**Not approved.** Nothing here has been run. Steps follow [docs/release.md](../../release.md). Line numbers are those of this branch (based on `9800a52`).
+**Not approved.** Section 1 is done on the local branch `release-0.13.0` (2026-12-25). Nothing is tagged or published. Steps follow [docs/release.md](../../release.md). Line numbers are those of `9800a52`.
 
 **Starting point:** 0.12.0 is tag `v0.12.0` = `50a3479` (merge of #43, 2026-11-05), confirmed by the remote tag and `gh release view v0.12.0`.
 
 ## 0. Before the version change
 
 - [ ] Joris approves the release and its scope.
-- [ ] `t-0034-followups` is merged, or the lines marked "pending" are removed from the [release notes](release-notes-draft.md) and the README and `docs/project-and-agent-setup.md` no longer say that Setup → Repositories works without the Claude folder.
+- [x] `t-0034-followups` is merged, and no line in the [release notes](release-notes-draft.md) is pending.
 - [ ] CI on `main` is green (on 2026-12-22 `ci` was queued and `codeql` running for `95b1066`).
 - [ ] One `release-build` run with the current dependencies. The last run was on 2026-11-12 (#45). Since then tauri went to 2.13, and pull requests run this workflow only if they change it or `packaging/macos/`. It can be started by hand (`workflow_dispatch`).
-- [ ] Decide on `site/.wrangler/cache/wrangler-account.json`: it is tracked and contains the Cloudflare account ID. Removing it does not remove it from the public history.
+- [x] `site/.wrangler/cache/wrangler-account.json` is no longer tracked (`1e4afd4`). The Cloudflare account ID stays in the public history.
 - [ ] The checks by a person below.
 
 ## 1. Version numbers
@@ -36,8 +36,8 @@ Change `0.12.0` to `0.13.0`:
 
 `packaging/macos/sign-release.sh:7,8,18` name 0.12.0 only as an example.
 
-- [ ] `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && pnpm --dir apps/desktop typecheck`
-- [ ] Personal data check on the tracked files: `.github/scripts/check-personal-data.sh` plus a search for names, IDs and private project names.
+- [x] `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && pnpm --dir apps/desktop typecheck` (2026-12-25, 278 tests)
+- [x] Personal data check on the tracked files: `.github/scripts/check-personal-data.sh` plus a search for names, IDs and private project names. Clean on 2026-12-25. The binaries of a local 0.13.0 build with remapped paths have no hits either; the released binaries are checked again by `sign-release.sh`.
 - [ ] Commit, merge to `main`.
 
 ## 2. Build, sign, publish
@@ -73,7 +73,7 @@ Values come from the output of `sign-release.sh`.
 
 - [ ] **Signing and notarization:** both Developer ID certificates in the login keychain, the `tracr-notary` profile, and permission for the terminal to control Finder.
 - [ ] **Accounts:** pushing the Homebrew tap, Cloudflare login for the website.
-- [ ] **A real ledger:** first on a copy, then live. Migration v3 → v4 with its backup, the one-time rebuild, and opening it with the SQLite of rusqlite 0.43 (pending) are not verified on real data. 0.12.0 cannot open the ledger afterwards, so keep the backup.
+- [ ] **A real ledger:** the update from 0.12.0 was run with the 0.13.0 app on invented data (270,000 records, 900 sessions: backup, migration and rebuild in 27 s, [T-0048](../T-0048_dependency-updates/04_impl_report.md)). Not verified on real data from 0.12.0, nor opening a real ledger with SQLite 3.55. 0.12.0 cannot open the ledger afterwards, so keep the backup.
 - [ ] **Menu bar:** icon, popover, right-click menu.
 - [ ] **Native dialogs:** the save panel behind "Export…", the folder panel for approving a folder.
 - [ ] **Real mouse and keyboard, light theme, English interface.** The click-through on 2026-12-22 was driven by a script, in German and dark ([report](../T-0031_ui-polish-2/05_validation_report.md)).

@@ -10,18 +10,18 @@ publish.workspace = true
 anyhow = "1.0.104"
 blake3 = "1.8.7"
 jiff = "1.0.0"
-notify = "8"
-rusqlite = "0.43.0"
+notify = "9"
+rusqlite = "0.44.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.151", features = ["preserve_order"] }
 toml = "1.1.6"
-tracr-core = { version = "0.12.0", path = "../tracr-core" }
-tracr-git = { version = "0.12.0", path = "../tracr-git" }
-tracr-ingest = { version = "0.12.0", path = "../tracr-ingest" }
-tracr-platform = { version = "0.12.0", path = "../tracr-platform" }
-tracr-provider-claude = { version = "0.12.0", path = "../tracr-provider-claude" }
-tracr-provider-codex = { version = "0.12.0", path = "../tracr-provider-codex" }
-tracr-store = { version = "0.12.0", path = "../tracr-store" }
+tracr-core = { version = "0.13.0", path = "../tracr-core" }
+tracr-git = { version = "0.13.0", path = "../tracr-git" }
+tracr-ingest = { version = "0.13.0", path = "../tracr-ingest" }
+tracr-platform = { version = "0.13.0", path = "../tracr-platform" }
+tracr-provider-claude = { version = "0.13.0", path = "../tracr-provider-claude" }
+tracr-provider-codex = { version = "0.13.0", path = "../tracr-provider-codex" }
+tracr-store = { version = "0.13.0", path = "../tracr-store" }
 uuid = { version = "1.26.1", features = ["v7"] }
 
 [dev-dependencies]

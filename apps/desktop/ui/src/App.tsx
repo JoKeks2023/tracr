@@ -124,19 +124,20 @@ export function App() {
       setLoad((old) => (old.state === "ready" ? old : { state: "no-derived", message: "" }));
       return;
     }
-    if (status.approved_roots.length === 0) {
-      setLoad({ state: "setup" });
-      return;
-    }
     try {
       const days = await api.days();
+      // Without approved folders the history stays readable, if there is one.
+      if (status.approved_roots.length === 0 && days.days.length === 0) {
+        setLoad({ state: "setup" });
+        return;
+      }
       setLoad({ state: "ready", days });
       setDay((current) => {
         const want = keep ?? current;
         return want && days.days.includes(want) ? want : (days.days[0] ?? null);
       });
     } catch (e) {
-      setLoad({ state: "no-derived", message: errorText(e) });
+      setLoad(status.approved_roots.length === 0 && !status.collector_detail ? { state: "setup" } : { state: "no-derived", message: errorText(e) });
     }
   }, []);
 
@@ -430,6 +431,13 @@ export function App() {
               }
             }}
           />
+        )}
+        {area !== "settings" && load.state === "ready" && status?.approved_roots.length === 0 && status.collector !== "starting" && (
+          <div className="banner" role="status" style={{ margin: "12px 24px 0" }}>
+            <span>{t("noFolderBanner")}</span>
+            <span className="spacer" />
+            <button className="btn" onClick={() => setArea("settings")}>{t("noFolderAction")}</button>
+          </div>
         )}
         {area !== "settings" && load.state === "setup" && status && (
           <div className="body">
