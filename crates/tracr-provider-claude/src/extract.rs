@@ -176,6 +176,8 @@ struct ContentShape {
     kind: &'static str,
     block_types: Vec<String>,
     tool_results: Vec<ToolResultRef>,
+    /// A tool result block says that the call failed.
+    tool_error: bool,
     tool_uses: Vec<ToolStart>,
     tag: Option<&'static str>,
 }
@@ -192,6 +194,7 @@ fn inspect_content(content: Option<&Value>) -> ContentShape {
         kind: "absent",
         block_types: Vec::new(),
         tool_results: Vec::new(),
+        tool_error: false,
         tool_uses: Vec::new(),
         tag: None,
     };
@@ -212,9 +215,12 @@ fn inspect_content(content: Option<&Value>) -> ContentShape {
                     s.block_types.push(t.to_owned());
                 }
                 match t {
-                    "tool_result" => s.tool_results.push(ToolResultRef {
-                        tool_use_id: opt_id(block, "tool_use_id").map(str::to_owned),
-                    }),
+                    "tool_result" => {
+                        s.tool_error |= bool_field(block, "is_error") == Some(true);
+                        s.tool_results.push(ToolResultRef {
+                            tool_use_id: opt_id(block, "tool_use_id").map(str::to_owned),
+                        });
+                    }
                     "tool_use" | "server_tool_use" => {
                         let name = str_field(block, "name").and_then(tool_name);
                         let kind = match name {
@@ -334,6 +340,11 @@ fn native(c: &Common<'_>) -> NativeIds {
     }
 }
 
+/// Marker: web searches a tool result was billed for.
+pub(crate) const WEB_SEARCH_COUNT: &str = "web_search_count";
+/// Marker: the tool call failed.
+pub(crate) const TOOL_RESULT_ERROR: &str = "tool_result_error";
+
 fn user(
     o: &Obj,
     ctx: &ExtractContext<'_>,
@@ -353,6 +364,17 @@ fn user(
     c.facts
         .set_bool("tool_result_block_present", has_tool_result);
     c.facts.tool_results = content.tool_results.clone();
+    if content.tool_error {
+        c.facts.set_bool(TOOL_RESULT_ERROR, true);
+    }
+    // Claude Code states the searches it is billed for here; the documented
+    // `usage.server_tool_use.web_search_requests` stays 0 (GH #73).
+    if let Some(n) = obj_field(o, "toolUseResult")
+        .and_then(|r| u64_field(r, "searchCount"))
+        .and_then(|n| i64::try_from(n).ok())
+    {
+        c.facts.set_int(WEB_SEARCH_COUNT, n);
+    }
 
     let scheduled = o.contains_key("scheduledTaskId") || o.contains_key("scheduledFireId");
     let interrupted = o.contains_key("interruptedMessageId");

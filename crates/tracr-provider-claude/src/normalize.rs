@@ -14,7 +14,8 @@
 //! * one usage candidate per `(requestId, message.id)`: the **last**
 //!   usage-bearing record in file order, which undoes streaming re-emission
 //!   (walkthrough D: 910, not 1,510). Records without that identity stay
-//!   unidentified and are never collapsed (EV-06).
+//!   unidentified and are never collapsed (EV-06). Web searches are stated on
+//!   the tool result and charged to the request that made them (GH #73).
 
 use std::collections::BTreeMap;
 
@@ -26,11 +27,13 @@ use tracr_core::normalize::{
     ActorRef, EventKind, NormEvent, Normalizer, ObservationInput, StreamOutput, TurnOrigin,
     UsageCandidate,
 };
+use tracr_core::pricing::{WEB_SEARCH_COUNT_UNKNOWN, WEB_SEARCH_REQUESTS};
 
+use crate::extract::{TOOL_RESULT_ERROR, WEB_SEARCH_COUNT};
 use crate::rules::{non_human_reason, prompt_signals, starts_agent_run};
 use crate::{PRODUCER, SOURCE_KIND, manifest};
 
-pub const NORMALIZER_VERSION: &str = "claude-normalize/2";
+pub const NORMALIZER_VERSION: &str = "claude-normalize/3";
 pub const USAGE_ELECTION_RULE: &str = "claude.last_record_per_request_message@1";
 
 #[derive(Debug, Clone)]
@@ -100,6 +103,9 @@ impl Normalizer for ClaudeNormalizer {
         let mut identified: BTreeMap<String, (usize, Vec<usize>)> = BTreeMap::new();
         let mut identity_order: Vec<String> = Vec::new();
         let mut usage: Vec<UsageCandidate> = Vec::new();
+        // Web searches: call → record that made it, then (record, billed searches).
+        let mut searches: BTreeMap<&str, usize> = BTreeMap::new();
+        let mut search_charges: Vec<(usize, &str, u64)> = Vec::new();
 
         for (i, r) in records.iter().enumerate() {
             if !r.manifest_validated {
@@ -193,6 +199,25 @@ impl Normalizer for ClaudeNormalizer {
                             .map(|t| t.tool_use_id.clone())
                             .collect()
                     };
+                    for t in &r.facts.tool_results {
+                        // Taken out, so a repeated result is not charged twice.
+                        let Some(call) =
+                            t.tool_use_id.as_deref().and_then(|id| searches.remove(id))
+                        else {
+                            continue;
+                        };
+                        match r.facts.markers.get(WEB_SEARCH_COUNT) {
+                            Some(Marker::Int(n)) => search_charges.push((
+                                call,
+                                WEB_SEARCH_REQUESTS,
+                                u64::try_from(*n).unwrap_or(0),
+                            )),
+                            _ if r.facts.markers.contains_key(TOOL_RESULT_ERROR) => {}
+                            // Imported before claude-extract/5: there was a
+                            // search, how many were billed is not known.
+                            _ => search_charges.push((call, WEB_SEARCH_COUNT_UNKNOWN, 1)),
+                        }
+                    }
                     for id in ids {
                         push(
                             &mut events,
@@ -226,6 +251,9 @@ impl Normalizer for ClaudeNormalizer {
                             t.id.clone(),
                         );
                         events[e].tool = Some((t.name.clone(), t.kind));
+                        if let (Some(id), Some("WebSearch")) = (&t.id, t.name.as_deref()) {
+                            searches.insert(id, i);
+                        }
                     }
                     if matches!(
                         r.facts.markers.get("is_api_error_message"),
@@ -300,6 +328,21 @@ impl Normalizer for ClaudeNormalizer {
                 usage: usage_facts,
                 election_rule: USAGE_ELECTION_RULE,
             });
+        }
+        for (call, key, n) in search_charges {
+            let Some(u) = usage.iter_mut().find(|u| u.sources.contains(&call)) else {
+                continue;
+            };
+            // Should Claude Code fill its own field one day, that figure counts.
+            let stated = records[u.observation]
+                .facts
+                .usage
+                .as_ref()
+                .and_then(|f| f.tool_charges.get(WEB_SEARCH_REQUESTS))
+                .is_some_and(|&n| n > 0);
+            if n > 0 && !stated {
+                *u.usage.tool_charges.entry(key.to_owned()).or_default() += n;
+            }
         }
         for u in &mut usage {
             u.model = records[u.observation]
