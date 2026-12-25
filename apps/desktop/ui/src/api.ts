@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 export type RootKind = "provider" | "repository" | "config";
 import type { BindingConfig, BindingOp, ProjectOp, ProjectsView, SessionQuery, SessionSearch, SetupView } from "./types";
-import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, SessionFiles, SessionTrace, Limits, ProjectOverview, QuotaPrefs, HooksView, AutostartView, Environment, Analytics, CostAlertPrefs, Fleet, Status, TargetOption, TargetOverview } from "./types";
+import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, ChatPage, ChatQuery, SessionFiles, SessionTrace, Limits, ProjectOverview, QuotaPrefs, HooksView, AutostartView, Environment, Analytics, CostAlertPrefs, Fleet, Status, TargetOption, TargetOverview } from "./types";
 
 // The only way the window reaches tracr: its own commands (AD-12).
 export const api = {
@@ -13,6 +13,7 @@ export const api = {
   /** One session in time: actors, prompts, tool calls (names), request sizes. */
   sessionTrace: (sessionId: string) => invoke<SessionTrace>("session_trace", { sessionId }),
   sessionFiles: (sessionId: string) => invoke<SessionFiles>("session_files", { sessionId }),
+  sessionChat: (sessionId: string, query: ChatQuery) => invoke<ChatPage>("session_chat", { sessionId, query }),
   openChangedFile: (sessionId: string, path: string, reveal: boolean) =>
     invoke<void>("open_changed_file", { sessionId, path, reveal }),
   /** Percent of each limit window as the providers report it. */

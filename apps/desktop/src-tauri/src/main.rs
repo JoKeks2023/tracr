@@ -501,6 +501,18 @@ async fn session_files(
         .map_err(err)
 }
 
+/// One page of a session's conversation, read on demand.
+#[tauri::command]
+async fn session_chat(
+    ctx: tauri::State<'_, Ctx>,
+    session_id: String,
+    query: tracr_app::chat::ChatQuery,
+) -> Result<tracr_app::chat::ChatPage, String> {
+    Reader::open(&ctx.dir()?)
+        .and_then(|r| r.session_chat(&session_id, &query))
+        .map_err(err)
+}
+
 /// Shows a file this session changed in Finder, or opens it in the text editor.
 /// As text on purpose: opening a script with its default app could run it.
 #[tauri::command]
@@ -1651,6 +1663,7 @@ fn main() {
             session_trace,
             session_files,
             open_changed_file,
+            session_chat,
             refresh,
             export_csv,
             export_everything,

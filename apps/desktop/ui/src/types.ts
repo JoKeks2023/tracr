@@ -470,6 +470,8 @@ export interface DiffHunk {
 export interface FileEdit {
   at: number | null;
   agent: string | null;
+  /** The tool call, to find the edit in the chat. */
+  call: string | null;
   kind: "create" | "overwrite" | "edit";
   user_modified: boolean;
   added: number;
@@ -493,6 +495,61 @@ export interface SessionFiles {
   timezone: string;
   supported: boolean;
   files: ChangedFile[];
+  unreadable: number;
+}
+
+export interface ChatQuery {
+  agent: string | null;
+  start: number;
+  call: string | null;
+  find: string | null;
+  full: boolean;
+}
+
+export interface ChatUsage {
+  input_fresh: number | null;
+  cache_read: number | null;
+  cache_creation: number | null;
+  output: number | null;
+  /** Null when unpriced, never zero. */
+  amount_nano: number | null;
+  partial: boolean;
+}
+
+export interface ChatTool {
+  name: string;
+  call: string | null;
+  result: string | null;
+  result_omitted: number;
+  failed: boolean;
+  finished_at: number | null;
+  agent: string | null;
+}
+
+export interface ChatItem {
+  index: number;
+  at: number | null;
+  kind: "prompt" | "input" | "answer" | "thinking" | "tool" | "summary" | "compaction" | "error";
+  text: string;
+  omitted: number;
+  images: number;
+  model: string | null;
+  tool: ChatTool | null;
+  usage: ChatUsage | null;
+}
+
+/** One page of a conversation; read on demand, never stored. */
+export interface ChatPage {
+  session_id: string;
+  timezone: string;
+  currency: string;
+  agent: string | null;
+  agents: string[];
+  total: number;
+  start: number;
+  items: ChatItem[];
+  matches: number[];
+  target: number | null;
   unreadable: number;
 }
 

@@ -304,3 +304,28 @@
 .v2 .df-del { color: var(--bad); }
 .v2 .df-l.df-add { background: color-mix(in srgb, var(--acc) 12%, transparent); color: var(--tx); }
 .v2 .df-l.df-del { background: color-mix(in srgb, var(--bad) 13%, transparent); color: var(--tx); }
+
+/* Chat of a session (T-0052) */
+.v2 .ch-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.v2 .ch-bar .sinput { flex: 1; min-width: 12rem; }
+.v2 .ch-pager { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; padding: 8px 0; }
+.v2 .ch { list-style: none; margin: 0; padding: 0; }
+.v2 .ch-item { border-top: 1px solid var(--line); padding: 6px 8px; content-visibility: auto; contain-intrinsic-size: auto 60px; }
+.v2 .ch-item.on { box-shadow: inset 2px 0 var(--acc); }
+.v2 .ch-prompt { background: var(--panel-2); }
+.v2 .ch-head { display: flex; gap: 12px; align-items: baseline; }
+.v2 .ch-fold { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: baseline; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.v2 button.ch-fold { cursor: pointer; }
+.v2 button.ch-fold::before { content: "›"; flex: none; width: 8px; color: var(--mute); }
+.v2 button.ch-fold[aria-expanded="true"]::before { transform: rotate(90deg); }
+.v2 .ch-who { flex: none; font-size: 12px; font-weight: 600; color: var(--tx-2); }
+.v2 .ch-prompt .ch-who { color: var(--acc); }
+.v2 .ch-error .ch-who { color: var(--bad); }
+.v2 .ch-gist { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--mute); }
+.v2 .ch-meta { flex: none; display: flex; gap: 10px; font-size: 11px; color: var(--mute); }
+.v2 .ch-body { padding: 4px 0 6px; }
+.v2 .ch-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; user-select: text; -webkit-user-select: text; }
+.v2 .ch-thinking .ch-text { color: var(--mute); }
+.v2 .ch-code { max-height: 420px; overflow: auto; margin-top: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); font: 11.5px/1.55 var(--mono); }
+.v2 .ch-result { color: var(--tx-2); }
+.v2 .ch mark { background: color-mix(in srgb, var(--warn) 45%, transparent); color: inherit; border-radius: 2px; }
