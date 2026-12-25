@@ -83,7 +83,7 @@ function SessionPage({ s, list, onBack, backLabel }: { s: SessionDay; list: Sess
         {needsTrace && error && <p className="vnote">{error}</p>}
         {needsTrace && !error && !trace && <p className="vnote">…</p>}
         {tab === "trace" && trace && <TraceView trace={trace} outcomes={outcomes} onChat={toChat} />}
-        {tab === "context" && trace && <ContextView trace={trace} />}
+        {tab === "context" && trace && <ContextView trace={trace} sessionId={s.session_id} />}
         {tab === "tools" && trace && <ToolsView trace={trace} outcomes={outcomes} />}
       </div>
     </div>

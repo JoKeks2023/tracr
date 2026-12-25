@@ -144,6 +144,32 @@ fn a_conversation_shows_who_said_what_with_tools_and_usage() {
 }
 
 #[test]
+fn focus_leaves_only_what_was_said() {
+    let dir = TempDir::new().unwrap();
+    let (data, root) = (dir.path().join("data"), dir.path().join("projects"));
+    let id = claude(&data, &root, 3);
+    let q = ChatQuery {
+        focus: true,
+        find: Some("agent".into()),
+        call: Some("toolu_1".into()),
+        ..ChatQuery::default()
+    };
+    let p = Reader::open(&data).unwrap().session_chat(&id, &q).unwrap();
+    assert_eq!(
+        kinds(&p.items),
+        ["prompt", "answer", "prompt", "prompt", "prompt"]
+    );
+    assert_eq!(
+        (p.total, p.items[2].index),
+        (5, 2),
+        "pages count only what is shown"
+    );
+    assert_eq!(p.matches, [1], "the hidden Agent call is no match");
+    assert_eq!(p.target, None);
+    assert!(p.items[1].usage.is_some());
+}
+
+#[test]
 fn a_long_conversation_comes_in_pages_and_can_be_searched() {
     let dir = TempDir::new().unwrap();
     let (data, root) = (dir.path().join("data"), dir.path().join("projects"));

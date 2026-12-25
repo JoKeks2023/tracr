@@ -3,7 +3,7 @@ import { api, errorText } from "./api";
 import type { ChatJump } from "./Chat";
 import { compact, duration, hhmm, money, shortId } from "./format";
 import { t } from "./i18n";
-import type { Outcome, SessionOutcomes, SessionTrace, TraceActor, TraceTool } from "./types";
+import type { Outcome, SessionContext, SessionOutcomes, SessionTrace, TraceActor, TraceTool } from "./types";
 
 /** Loads the trace once per session; the three views share it. */
 export function useTrace(sessionId: string, enabled: boolean) {
@@ -240,7 +240,87 @@ export function TraceView({ trace, outcomes, onChat }: { trace: SessionTrace; ou
   );
 }
 
-export function ContextView({ trace }: { trace: SessionTrace }) {
+const PART_LABEL = {
+  system: "ctxSystem",
+  tools: "ctxTools",
+  mcp: "ctxMcp",
+  skills: "ctxSkills",
+  instructions: "ctxInstructions",
+  messages: "ctxMessages",
+  calls: "ctxCalls",
+  results: "ctxResults",
+  reminders: "ctxReminders",
+} as const;
+
+/** What fills the latest request, and the compactions the transcript states. */
+function ContextDetails({ c, tz }: { c: SessionContext; tz: string }) {
+  const latest = c.latest ?? 0;
+  const rows = [...c.parts.map((p) => ({ label: t(PART_LABEL[p.kind]), tokens: p.tokens })), ...(c.unassigned > 0 ? [{ label: t("ctxUnassigned"), tokens: c.unassigned }] : [])];
+  const max = Math.max(1, ...rows.map((r) => r.tokens));
+  return (
+    <>
+      {c.unreadable > 0 && <p className="vnote">{t("filesUnreadable", { n: c.unreadable })}</p>}
+      {c.parts.length > 0 && (
+        <section>
+          <h3 className="out-title">{t("ctxFills")}</h3>
+          <table className="data tools-table">
+            <thead>
+              <tr>
+                <th>{t("ctxPart")}</th>
+                <th>{t("ctxEstTokens")}</th>
+                <th className="r">{t("ctxShare")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.label}>
+                  <td>{r.label}</td>
+                  <td className="calls">
+                    <span className="bar-track inline" aria-hidden>
+                      <i style={{ width: `${Math.max(2, Math.round((r.tokens / max) * 100))}%` }} />
+                    </span>
+                    <span className="mono">{compact(r.tokens)}</span>
+                  </td>
+                  <td className="r mono">{share(r.tokens, latest)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="note">{t("ctxFillsNote")}</p>
+        </section>
+      )}
+      {c.compactions.length > 0 && (
+        <section>
+          <h3 className="out-title">{t("ctxCompactions", { n: c.compactions.length })}</h3>
+          <ul className="out">
+            {c.compactions.map((x, i) => (
+              <li key={i}>
+                <span className="mono">{x.at === null ? "—" : hhmm(x.at, tz)}</span>
+                <span className="chip">{t(x.automatic ? "ctxAuto" : "ctxManual")}</span>
+                {x.before !== null && x.after !== null && <span className="mono">{compact(x.before)} → {compact(x.after)}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}
+
+const share = (n: number, of: number) => `${((n / of) * 100).toFixed(n / of < 0.1 ? 1 : 0)}%`;
+
+export function ContextView({ trace, sessionId }: { trace: SessionTrace; sessionId: string }) {
+  const [details, setDetails] = useState<SessionContext | null>(null);
+  useEffect(() => {
+    setDetails(null);
+    let live = true;
+    // The sizes stand without it, so an error only leaves the details out.
+    api.sessionContext(sessionId).then((v) => live && setDetails(v)).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [sessionId]);
+  const limit = details?.window ?? null;
   const subs = new Set(trace.actors.filter((a) => a.actor_kind === "known").map((a) => a.actor_id));
   const main = trace.points.filter((p) => p.context !== null && !subs.has(p.actor_id ?? ""));
   const all = trace.points.filter((p) => p.context !== null);
@@ -259,13 +339,19 @@ export function ContextView({ trace }: { trace: SessionTrace }) {
     <div>
       <dl className="facts">
         <div>
-          <dd>{compact(peak)}</dd>
+          <dd>{compact(peak)}{limit !== null && <small> · {share(peak, limit)}</small>}</dd>
           <dt>{t("ctxPeak")}</dt>
         </div>
         <div>
-          <dd>{compact(last)}</dd>
+          <dd>{compact(last)}{limit !== null && <small> · {share(last, limit)}</small>}</dd>
           <dt>{t("ctxLast")}</dt>
         </div>
+        {limit !== null && (
+          <div title={t(details!.window_recorded ? "ctxWindowRecorded" : "ctxWindowDocumented")}>
+            <dd>{compact(limit)}</dd>
+            <dt>{t("ctxWindow")}</dt>
+          </div>
+        )}
         <div>
           <dd>{main.length}</dd>
           <dt>{t("ctxRequests")}</dt>
@@ -285,15 +371,16 @@ export function ContextView({ trace }: { trace: SessionTrace }) {
             </circle>
           ))}
         </svg>
-        <figcaption className="note">{t("ctxNote")}</figcaption>
+        <figcaption className="note">{t("ctxNote")} {details && t(limit === null ? "ctxWindowUnknown" : details.window_recorded ? "ctxWindowRecorded" : "ctxWindowDocumented")}</figcaption>
       </figure>
+      {details && <ContextDetails c={details} tz={trace.timezone} />}
     </div>
   );
 }
 
 /** A count and its share of all calls. */
 function Share({ n, of }: { n: number; of: number }) {
-  return <td className="r mono">{n === 0 ? "—" : `${n} · ${((n / of) * 100).toFixed(n / of < 0.1 ? 1 : 0)}%`}</td>;
+  return <td className="r mono">{n === 0 ? "—" : `${n} · ${share(n, of)}`}</td>;
 }
 
 export function ToolsView({ trace, outcomes }: { trace: SessionTrace; outcomes: SessionOutcomes | null }) {

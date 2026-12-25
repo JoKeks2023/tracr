@@ -509,6 +509,8 @@ export interface ChatQuery {
   call: string | null;
   find: string | null;
   full: boolean;
+  /** Only what was said: no tools, thinking or automatic input. */
+  focus: boolean;
 }
 
 export interface ChatUsage {
@@ -570,6 +572,23 @@ export interface SessionTrace {
   tool_summary: ToolSummary[];
   points: TracePoint[];
   currency: string;
+}
+
+export type ContextKind = "system" | "tools" | "mcp" | "skills" | "instructions" | "messages" | "calls" | "results" | "reminders";
+
+/** How full the context is, and with what; read on demand, never stored. */
+export interface SessionContext {
+  session_id: string;
+  model: string | null;
+  window: number | null;
+  /** True when the transcript states the window, false when the model's documentation does. */
+  window_recorded: boolean;
+  latest: number | null;
+  /** Estimated from the length of the recorded texts, largest first. */
+  parts: { kind: ContextKind; tokens: number }[];
+  unassigned: number;
+  compactions: { at: number | null; automatic: boolean; before: number | null; after: number | null }[];
+  unreadable: number;
 }
 
 export type Outcome = "failed" | "blocked" | "refused";

@@ -25,6 +25,8 @@ const PAGE: usize = 200;
 /// Characters shown before "show all": what people and agents wrote, and the rest.
 const TEXT: usize = 20_000;
 const DETAIL: usize = 4_000;
+/// Index of an entry the focus mode leaves out: it has no place in the pages.
+const HIDDEN: usize = usize::MAX;
 /// Entries shown before the one a page was opened at.
 const LEAD: usize = 10;
 
@@ -45,6 +47,9 @@ pub struct ChatQuery {
     /// Only the entry at `start`, with its complete text.
     #[serde(default)]
     pub full: bool,
+    /// Only what was said: no tools, thinking or automatic input.
+    #[serde(default)]
+    pub focus: bool,
 }
 
 /// Usage of the request an entry belongs to, on its first entry.
@@ -118,6 +123,7 @@ struct Sink {
     start: usize,
     end: usize,
     full: bool,
+    focus: bool,
     find: Option<String>,
     next: usize,
     items: Vec<ChatItem>,
@@ -131,6 +137,7 @@ impl Sink {
             start,
             end: start.saturating_add(if q.full { 1 } else { PAGE }),
             full: q.full,
+            focus: q.focus,
             find: q
                 .find
                 .as_deref()
@@ -152,10 +159,11 @@ impl Sink {
     }
 
     fn look(&mut self, index: usize, text: &str) {
-        if self
-            .find
-            .as_deref()
-            .is_some_and(|f| text.to_lowercase().contains(f))
+        if index != HIDDEN
+            && self
+                .find
+                .as_deref()
+                .is_some_and(|f| text.to_lowercase().contains(f))
         {
             self.matches.insert(index);
         }
@@ -167,6 +175,9 @@ impl Sink {
     }
 
     fn push(&mut self, at: Option<i64>, kind: &str, text: &str) -> usize {
+        if self.focus && matches!(kind, "tool" | "thinking" | "input") {
+            return HIDDEN;
+        }
         let index = self.next;
         self.next += 1;
         self.look(index, text);
@@ -370,7 +381,9 @@ impl Claude<'_> {
             if let Some(item) = sink.item(index) {
                 item.model = m["model"].as_str().map(str::to_owned);
             }
-            first.get_or_insert(index);
+            if index != HIDDEN {
+                first.get_or_insert(index);
+            }
         }
         // A request spans several records; its usage is shown once.
         let identity = match (r["requestId"].as_str(), m["id"].as_str()) {
@@ -531,7 +544,11 @@ pub fn session_chat(
         Ok(sink)
     };
     let mut sink = read(q.start)?;
-    let target = q.call.as_deref().and_then(|c| sink.calls.get(c).copied());
+    let target = q
+        .call
+        .as_deref()
+        .and_then(|c| sink.calls.get(c).copied())
+        .filter(|i| *i != HIDDEN);
     if let Some(at) = target {
         sink = read(at.saturating_sub(LEAD))?;
     }

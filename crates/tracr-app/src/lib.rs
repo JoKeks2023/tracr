@@ -8,6 +8,7 @@ pub mod analytics;
 pub mod autostart;
 pub mod bindings;
 pub mod chat;
+pub mod context;
 pub mod correct;
 pub mod costwatch;
 pub mod day;
@@ -863,6 +864,17 @@ impl Reader {
     /// from the approved provider folders, never stored (T-0053).
     pub fn session_outcomes(&self, session_id: &str) -> Result<outcomes::SessionOutcomes> {
         outcomes::session_outcomes(
+            &self.conn,
+            &self.derived()?,
+            &self.provider_paths()?,
+            session_id,
+        )
+    }
+
+    /// How full the model's context is, and with what. Read on demand from the
+    /// approved provider folders, never stored (T-0054).
+    pub fn session_context(&self, session_id: &str) -> Result<context::SessionContext> {
+        context::session_context(
             &self.conn,
             &self.derived()?,
             &self.provider_paths()?,

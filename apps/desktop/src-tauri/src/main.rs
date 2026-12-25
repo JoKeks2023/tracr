@@ -512,6 +512,17 @@ async fn session_outcomes(
         .map_err(err)
 }
 
+/// How full the context of a session is, and with what, read on demand.
+#[tauri::command]
+async fn session_context(
+    ctx: tauri::State<'_, Ctx>,
+    session_id: String,
+) -> Result<tracr_app::context::SessionContext, String> {
+    Reader::open(&ctx.dir()?)
+        .and_then(|r| r.session_context(&session_id))
+        .map_err(err)
+}
+
 /// One page of a session's conversation, read on demand.
 #[tauri::command]
 async fn session_chat(
@@ -1676,6 +1687,7 @@ fn main() {
             open_changed_file,
             session_chat,
             session_outcomes,
+            session_context,
             refresh,
             export_csv,
             export_everything,
