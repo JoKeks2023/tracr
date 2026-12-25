@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, errorText } from "./api";
+import type { ChatJump } from "./Chat";
 import { hhmm, shortId } from "./format";
 import { t } from "./i18n";
 import type { ChangedFile, FileEdit, SessionFiles } from "./types";
@@ -28,7 +29,7 @@ function Counts({ added, removed }: { added: number; removed: number }) {
   );
 }
 
-function Edit({ e, tz }: { e: FileEdit; tz: string }) {
+function Edit({ e, tz, onChat }: { e: FileEdit; tz: string; onChat: (jump: ChatJump) => void }) {
   return (
     <section className="df-edit">
       <header>
@@ -37,6 +38,7 @@ function Edit({ e, tz }: { e: FileEdit; tz: string }) {
         <Counts added={e.added} removed={e.removed} />
         {e.agent && <span className="chip">{t("fileByAgent", { id: shortId(e.agent) })}</span>}
         {e.user_modified && <span className="chip">{t("fileUserModified")}</span>}
+        {e.call && <button className="btn s" onClick={() => onChat({ agent: e.agent, call: e.call! })}>{t("fileInChat")}</button>}
       </header>
       {e.hunks.length === 0 && e.omitted === 0 && <p className="vnote">{t("fileNoDiff")}</p>}
       {e.hunks.length > 0 && (
@@ -58,7 +60,7 @@ function Edit({ e, tz }: { e: FileEdit; tz: string }) {
   );
 }
 
-function FileRow({ f, sessionId, tz }: { f: ChangedFile; sessionId: string; tz: string }) {
+function FileRow({ f, sessionId, tz, onChat }: { f: ChangedFile; sessionId: string; tz: string; onChat: (jump: ChatJump) => void }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -95,7 +97,7 @@ function FileRow({ f, sessionId, tz }: { f: ChangedFile; sessionId: string; tz: 
             <button className="btn s" onClick={() => show(false)}>{t("fileOpen")}</button>
             {error && <span className="vnote" role="alert">{error}</span>}
           </div>
-          {f.edits.map((e, i) => <Edit key={i} e={e} tz={tz} />)}
+          {f.edits.map((e, i) => <Edit key={i} e={e} tz={tz} onChat={onChat} />)}
         </div>
       )}
     </li>
@@ -103,7 +105,7 @@ function FileRow({ f, sessionId, tz }: { f: ChangedFile; sessionId: string; tz: 
 }
 
 /** The files a session changed, each with its edits (T-0051). */
-export function FilesView({ sessionId }: { sessionId: string }) {
+export function FilesView({ sessionId, onChat }: { sessionId: string; onChat: (jump: ChatJump) => void }) {
   const [data, setData] = useState<SessionFiles | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -132,7 +134,7 @@ export function FilesView({ sessionId }: { sessionId: string }) {
             {data.files.length === 1 ? t("fileOne") : t("fileMany", { n: data.files.length })} <Counts added={sum("added")} removed={sum("removed")} />
           </p>
           <ul className="df-files">
-            {data.files.map((f) => <FileRow key={f.path} f={f} sessionId={sessionId} tz={data.timezone} />)}
+            {data.files.map((f) => <FileRow key={f.path} f={f} sessionId={sessionId} tz={data.timezone} onChat={onChat} />)}
           </ul>
           <p className="note">{t("filesNote")}</p>
         </>

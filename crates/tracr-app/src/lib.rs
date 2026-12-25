@@ -7,6 +7,7 @@
 pub mod analytics;
 pub mod autostart;
 pub mod bindings;
+pub mod chat;
 pub mod correct;
 pub mod costwatch;
 pub mod day;
@@ -19,6 +20,7 @@ pub mod fleet;
 pub mod hooks;
 pub mod limits;
 pub mod manual;
+pub mod outcomes;
 pub mod pricing;
 pub mod projects;
 pub mod quota;
@@ -29,6 +31,7 @@ pub mod search;
 pub mod setup;
 pub mod targets;
 pub mod trace;
+mod transcripts;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, TryLockError};
@@ -830,18 +833,49 @@ impl Reader {
     /// The files a session changed, with their diffs. Read on demand from the
     /// approved provider folders, never stored (T-0051).
     pub fn session_files(&self, session_id: &str) -> Result<files::SessionFiles> {
-        let roots: Vec<PathBuf> = self
-            .provider_roots()?
-            .into_iter()
-            .map(PathBuf::from)
-            .collect();
         files::session_files(
             &self.conn,
             &self.derived()?,
-            &roots,
+            &self.provider_paths()?,
             self.reporting_zone()?.name,
             session_id,
         )
+    }
+
+    /// One page of a session's conversation. Read on demand from the approved
+    /// provider folders, never stored (T-0052).
+    pub fn session_chat(
+        &self,
+        session_id: &str,
+        query: &chat::ChatQuery,
+    ) -> Result<chat::ChatPage> {
+        chat::session_chat(
+            &self.conn,
+            &self.derived()?,
+            &self.provider_paths()?,
+            self.reporting_zone()?.name,
+            session_id,
+            query,
+        )
+    }
+
+    /// The tool calls of a session that failed or were stopped. Read on demand
+    /// from the approved provider folders, never stored (T-0053).
+    pub fn session_outcomes(&self, session_id: &str) -> Result<outcomes::SessionOutcomes> {
+        outcomes::session_outcomes(
+            &self.conn,
+            &self.derived()?,
+            &self.provider_paths()?,
+            session_id,
+        )
+    }
+
+    fn provider_paths(&self) -> Result<Vec<PathBuf>> {
+        Ok(self
+            .provider_roots()?
+            .into_iter()
+            .map(PathBuf::from)
+            .collect())
     }
 
     /// Limit figures the providers reported (percent of a window), newest known.

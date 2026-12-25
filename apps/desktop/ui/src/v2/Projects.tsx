@@ -3,16 +3,17 @@ import { api, errorText } from "../api";
 import { agentHint, agentSum, agentTime, ago, branchesN, sessionsN, compact, duration, estimate, modelName, providerName, sessionTokens, spanLabel } from "../format";
 import { t } from "../i18n";
 import { periodLabel, type Scope } from "../nav";
+import { ChatView, type ChatJump } from "../Chat";
 import { SessionDetail } from "../SessionDetail";
 import { FilesView } from "../SessionFiles";
-import { ContextView, ToolsView, TraceView, useTrace } from "../SessionInsights";
+import { ContextView, ToolsView, TraceView, useOutcomes, useTrace } from "../SessionInsights";
 import type { CostView, ProjectEntry, ProjectOverview, SessionDay, SessionList, TargetEntry, TargetOverview, TargetSession } from "../types";
 import { Stat } from "./ui";
 
 const SCOPES: Scope[] = ["day", "week", "month"];
 const SCOPE_LABEL = { day: "scopeDay", week: "scopeWeek", month: "scopeMonth" } as const;
 
-type Tab = "overview" | "files" | "trace" | "context" | "tools";
+type Tab = "overview" | "chat" | "files" | "trace" | "context" | "tools";
 type View = "projects" | "targets";
 const KIND_LABEL = { project: "kindProject", category: "kindCategory", label: "kindLabel", repository: "kindRepository" } as const;
 
@@ -50,12 +51,15 @@ function entryTitle(e: ProjectEntry): string {
   return e.kind === "none" ? t("projectOther") : e.label;
 }
 
-/** A session of the project, laid out in full: overview, files, trace, context, tools. */
+/** A session of the project, laid out in full: overview, chat, files, trace, context, tools. */
 function SessionPage({ s, list, onBack, backLabel }: { s: SessionDay; list: SessionList; onBack: () => void; backLabel: string }) {
   const [tab, setTab] = useState<Tab>("overview");
-  const needsTrace = tab !== "overview" && tab !== "files";
-  useEffect(() => setTab("overview"), [s.session_id]);
+  const [jump, setJump] = useState<ChatJump | null>(null);
+  const needsTrace = tab === "trace" || tab === "context" || tab === "tools";
+  useEffect(() => (setTab("overview"), setJump(null)), [s.session_id]);
   const { trace, error } = useTrace(s.session_id, needsTrace);
+  const outcomes = useOutcomes(s.session_id, tab === "trace" || tab === "tools");
+  const toChat = (j: ChatJump) => (setJump(j), setTab("chat"));
   return (
     <div className="body">
       <div>
@@ -66,20 +70,21 @@ function SessionPage({ s, list, onBack, backLabel }: { s: SessionDay; list: Sess
         <div className="vnote mono">{s.native_session_id}</div>
       </header>
       <div className="seg" role="group" aria-label={t("tabsAria")} style={{ alignSelf: "flex-start" }}>
-        {(["overview", "files", "trace", "context", "tools"] as const).map((k) => (
-          <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>
-            {t(({ overview: "tabOverview", files: "tabFiles", trace: "tabTrace", context: "tabContext", tools: "tabTools" } as const)[k])}
+        {(["overview", "chat", "files", "trace", "context", "tools"] as const).map((k) => (
+          <button key={k} aria-pressed={tab === k} onClick={() => (setTab(k), setJump(null))}>
+            {t(({ overview: "tabOverview", chat: "tabChat", files: "tabFiles", trace: "tabTrace", context: "tabContext", tools: "tabTools" } as const)[k])}
           </button>
         ))}
       </div>
       <div className="panel">
         {tab === "overview" && <SessionDetail s={s} tz={list.timezone} pricing={list.pricing} range />}
-        {tab === "files" && <FilesView sessionId={s.session_id} />}
+        {tab === "chat" && <ChatView key={`${s.session_id}/${jump?.call ?? ""}`} sessionId={s.session_id} jump={jump} />}
+        {tab === "files" && <FilesView sessionId={s.session_id} onChat={toChat} />}
         {needsTrace && error && <p className="vnote">{error}</p>}
         {needsTrace && !error && !trace && <p className="vnote">…</p>}
-        {tab === "trace" && trace && <TraceView trace={trace} />}
+        {tab === "trace" && trace && <TraceView trace={trace} outcomes={outcomes} onChat={toChat} />}
         {tab === "context" && trace && <ContextView trace={trace} />}
-        {tab === "tools" && trace && <ToolsView trace={trace} />}
+        {tab === "tools" && trace && <ToolsView trace={trace} outcomes={outcomes} />}
       </div>
     </div>
   );

@@ -110,6 +110,7 @@ fn edits_are_listed_per_file_with_their_diff_and_agent() {
     assert_eq!(new.edits[0].hunks[0].lines, ["+ZEBRA one", "+two"]);
     assert_eq!(new.edits[1].hunks[0].lines[1], "-two");
     assert_eq!(new.edits[1].agent, None);
+    assert_eq!(new.edits[1].call.as_deref(), Some("toolu_2"));
 }
 
 #[test]

@@ -608,7 +608,7 @@ table.data tr + tr td { border-top: 1px solid var(--hairline); }
 .ctx-line { fill: none; stroke: var(--accent-10); stroke-width: 1.5; }
 .ctx-area { fill: var(--accent-9); opacity: 0.12; }
 .ctx-drop { fill: var(--warning-11); }
-.tools-table td:last-child { display: flex; align-items: center; gap: var(--space-3); }
+.tools-table td.calls { display: flex; align-items: center; gap: var(--space-3); }
 .bar-track.inline { display: inline-block; width: 8rem; }
 
 /* ---- Today: the start page (T-0015) -------------------------------------------- */

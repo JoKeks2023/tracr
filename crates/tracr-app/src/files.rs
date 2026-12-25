@@ -6,16 +6,15 @@
 //! hold no file changes, which `supported` says instead of an empty list.
 
 use std::collections::{BTreeMap, HashSet};
-use std::fs::File;
-use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
-use anyhow::{Result, anyhow, bail};
-use rusqlite::{Connection, OptionalExtension};
+use anyhow::{Result, bail};
+use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
 use tracr_core::time::UtcMillis;
-use tracr_store::ledger;
+
+use crate::transcripts::{self, Transcript};
 
 /// Lines shown per edit and per session. Counts are always complete.
 const EDIT_LINES: usize = 2_000;
@@ -37,6 +36,8 @@ pub struct FileEdit {
     pub at: Option<i64>,
     /// The subagent that made the edit; `None` for the main conversation.
     pub agent: Option<String>,
+    /// The tool call, to find the edit in the conversation.
+    pub call: Option<String>,
     /// `create`, `overwrite` or `edit`.
     pub kind: String,
     /// You changed the text before you allowed the edit.
@@ -68,39 +69,6 @@ pub struct SessionFiles {
     pub files: Vec<ChangedFile>,
     /// Transcripts of the session that are gone or in a folder that is not approved any more.
     pub unreadable: usize,
-}
-
-struct Transcript {
-    agent: Option<String>,
-    path: PathBuf,
-}
-
-/// The session's transcripts that may be read now, and how many may not.
-fn transcripts(
-    ledger: &Connection,
-    roots: &[PathBuf],
-    native_session: &str,
-) -> Result<(Vec<Transcript>, usize)> {
-    let roots: Vec<PathBuf> = roots.iter().filter_map(|r| r.canonicalize().ok()).collect();
-    let (mut found, mut unreadable) = (Vec::new(), 0);
-    for (source, meta) in
-        ledger::sources_of_native_session(ledger, "claude_transcript", native_session)?
-    {
-        let path = ledger::locators(ledger, &source)?
-            .into_iter()
-            .filter_map(|l| Path::new(&l.path).canonicalize().ok())
-            .find(|p| p.is_file() && roots.iter().any(|r| p.starts_with(r)));
-        match path {
-            Some(path) => found.push(Transcript {
-                agent: serde_json::from_str::<Value>(&meta)
-                    .ok()
-                    .and_then(|m| m["native_agent"].as_str().map(str::to_owned)),
-                path,
-            }),
-            None => unreadable += 1,
-        }
-    }
-    Ok((found, unreadable))
 }
 
 fn text_lines(text: &str, sign: char) -> Vec<String> {
@@ -184,6 +152,7 @@ fn edit_of(record: &Value, agent: Option<&str>) -> Option<(String, FileEdit)> {
                 .and_then(UtcMillis::parse_rfc3339)
                 .map(|t| t.0),
             agent: agent.map(str::to_owned),
+            call: None,
             kind: kind.to_owned(),
             user_modified: r["userModified"].as_bool().unwrap_or(false),
             added,
@@ -212,38 +181,29 @@ fn read(
     seen: &mut HashSet<String>,
     out: &mut Vec<(String, FileEdit)>,
 ) -> Result<()> {
-    let mut reader = BufReader::new(File::open(&t.path)?);
-    let mut line = Vec::new();
-    loop {
-        line.clear();
-        if reader.read_until(b'\n', &mut line)? == 0 {
-            return Ok(());
-        }
+    transcripts::each_line(&t.path, |text| {
         // Cheap look first: most lines hold no edit.
-        let Ok(text) = std::str::from_utf8(&line) else {
-            continue;
-        };
         if !text.contains("\"structuredPatch\"") {
-            continue;
+            return;
         }
         let Ok(record) = serde_json::from_str::<Value>(text) else {
-            continue; // a line that is still being written
+            return; // a line that is still being written
         };
-        let Some(edit) = edit_of(&record, t.agent.as_deref()) else {
-            continue;
+        let Some((path, mut edit)) = edit_of(&record, t.stream.native_agent.as_deref()) else {
+            return;
         };
         // A copied record (fork, resume) states the same edit again.
-        let call = record["message"]["content"]
+        edit.call = record["message"]["content"]
             .as_array()
             .into_iter()
             .flatten()
             .find_map(|b| b["tool_use_id"].as_str())
-            .or(record["uuid"].as_str());
-        if call.is_some_and(|c| !seen.insert(c.to_owned())) {
-            continue;
+            .map(str::to_owned);
+        let identity = edit.call.as_deref().or(record["uuid"].as_str());
+        if identity.is_none_or(|c| seen.insert(c.to_owned())) {
+            out.push((path, edit));
         }
-        out.push(edit);
-    }
+    })
 }
 
 pub fn session_files(
@@ -253,28 +213,20 @@ pub fn session_files(
     timezone: String,
     session_id: &str,
 ) -> Result<SessionFiles> {
-    let (provider, native, cwd): (String, String, Option<String>) = derived
-        .query_row(
-            "SELECT provider, native_session_id, cwd FROM agent_session WHERE id = ?1",
-            [session_id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-        )
-        .optional()?
-        .ok_or_else(|| anyhow!("unknown session"))?;
+    let source = transcripts::of_session(ledger, derived, roots, session_id)?;
     let mut out = SessionFiles {
         session_id: session_id.to_owned(),
         timezone,
-        supported: provider == tracr_provider_claude::PRODUCER,
+        supported: source.provider == tracr_provider_claude::PRODUCER,
         files: Vec::new(),
         unreadable: 0,
     };
     if !out.supported {
         return Ok(out);
     }
-    let (found, unreadable) = transcripts(ledger, roots, &native)?;
-    out.unreadable = unreadable;
+    out.unreadable = source.unreadable;
     let (mut seen, mut edits) = (HashSet::new(), Vec::new());
-    for t in &found {
+    for t in &source.transcripts {
         read(t, &mut seen, &mut edits)?;
     }
     edits.sort_by_key(|(_, e)| e.at);
@@ -283,7 +235,8 @@ pub fn session_files(
     for (path, mut edit) in edits {
         budget -= shorten(&mut edit, budget.min(EDIT_LINES));
         let f = files.entry(path.clone()).or_insert_with(|| ChangedFile {
-            label: cwd
+            label: source
+                .cwd
                 .as_deref()
                 .and_then(|c| Path::new(&path).strip_prefix(c).ok())
                 .map_or_else(|| path.clone(), |p| p.display().to_string()),

@@ -21,6 +21,8 @@ pub struct TraceActor {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct TraceTool {
+    /// The provider's ID of the call, to find it in the chat.
+    pub call: Option<String>,
     pub actor_id: Option<String>,
     pub name: String,
     /// `builtin` or `extension` (an MCP tool), as the provider records it.
@@ -47,6 +49,9 @@ pub struct TracePoint {
     pub context: Option<i64>,
     pub cache_read: Option<i64>,
     pub output: Option<i64>,
+    /// Estimated API cost of the request; `None` when unpriced (never zero).
+    pub amount_nano: Option<i64>,
+    pub partial: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -60,6 +65,7 @@ pub struct SessionTrace {
     pub tools: Vec<TraceTool>,
     pub tool_summary: Vec<ToolSummary>,
     pub points: Vec<TracePoint>,
+    pub currency: String,
 }
 
 fn context_of(p: &derived::UsagePointRow) -> Option<i64> {
@@ -79,6 +85,7 @@ pub fn session_trace(
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .map_err(|_| anyhow!("unknown session"))?;
+    let pricing = crate::pricing::bundled();
     let segments = derived::segments_in(conn, session_id, i64::MIN, i64::MAX)?;
     let actors = derived::actors_of(conn, session_id)?
         .into_iter()
@@ -98,6 +105,7 @@ pub fn session_trace(
         .into_iter()
         .filter_map(|t| {
             Some(TraceTool {
+                call: t.native_id,
                 actor_id: t.actor_id,
                 name: t.tool_name.unwrap_or_else(|| "unknown".to_owned()),
                 kind: t.tool_kind.unwrap_or_else(|| "unknown".to_owned()),
@@ -115,7 +123,7 @@ pub fn session_trace(
         .map(|((name, kind), calls)| ToolSummary { name, kind, calls })
         .collect();
     tool_summary.sort_by(|a, b| b.calls.cmp(&a.calls).then_with(|| a.name.cmp(&b.name)));
-    let points: Vec<TracePoint> = derived::usage_points_of(conn, session_id)?
+    let points: Vec<TracePoint> = derived::usage_points_of(conn, session_id, &pricing.revision)?
         .into_iter()
         .map(|p| TracePoint {
             context: context_of(&p),
@@ -124,6 +132,8 @@ pub fn session_trace(
             model: p.model,
             cache_read: p.cache_read,
             output: p.output,
+            amount_nano: p.amount_nano,
+            partial: p.partial,
         })
         .collect();
     let prompts = derived::all_instants_of(conn, session_id)?;
@@ -149,5 +159,6 @@ pub fn session_trace(
         tools,
         tool_summary,
         points,
+        currency: pricing.info().currency,
     })
 }
