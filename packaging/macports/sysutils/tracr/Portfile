@@ -3,7 +3,7 @@
 PortSystem          1.0
 
 name                tracr
-version             0.12.0
+version             0.13.0
 revision            0
 categories          sysutils
 license             AGPL-3+
@@ -24,9 +24,9 @@ distname            ${name}-${version}-universal-apple-darwin
 use_configure       no
 universal_variant   no
 
-checksums           rmd160  9d64f4fd6c04be5a849c526e575cb3175ffed744 \
-                    sha256  27fcb5867cd166d2e4b71bb2e898df6d13a342da2a5a245454a6a29bc9c46b6c \
-                    size    6265714
+checksums           rmd160  dfe85289ba7f8543354620bb676b497da70a21f8 \
+                    sha256  5fe3d605fd094c4999f3f0b6f92b60e6d91b82169bc4fff41f77f19700192116 \
+                    size    6528273
 
 extract.suffix      .tar.gz
 

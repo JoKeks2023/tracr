@@ -106,7 +106,7 @@ Estimated API cost · API-equivalent estimate, not spend · catalog 2026-10-24.1
 
 ## Status
 
-tracr is **pre-release** (`0.12.0` is the current [pre-release](https://github.com/JoKeks2023/tracr/releases/tag/v0.12.0)) and built in the open, in vertical slices.
+tracr is **pre-release** (`0.13.0` is the current [pre-release](https://github.com/JoKeks2023/tracr/releases/tag/v0.13.0)) and built in the open, in vertical slices.
 
 | Slice | What | State |
 |---|---|---|
@@ -125,10 +125,9 @@ The platform target is macOS and Windows. Today the desktop app runs on **macOS*
 
 | Download | For |
 |---|---|
-| [Universal .dmg](https://tracr.jorisconrad.com/download/universal) (19 MB) | any Mac |
-| [Apple Silicon](https://tracr.jorisconrad.com/download/apple-silicon) (9 MB) | M1 and later |
+| [Universal .dmg](https://tracr.jorisconrad.com/download/universal) (20 MB) | any Mac |
+| [Apple Silicon](https://tracr.jorisconrad.com/download/apple-silicon) (10 MB) | M1 and later |
 | [Intel](https://tracr.jorisconrad.com/download/intel) (10 MB) | Macs with an Intel processor |
-| [Installer (.pkg)](https://tracr.jorisconrad.com/download/pkg) (19 MB) | any Mac; installs the app and links `tracr` into `/usr/local/bin` |
 
 ### With Homebrew (Apple Silicon and Intel)
 
@@ -174,7 +173,7 @@ tracr sessions                 # every agent session of the day, listed individu
 
 The **desktop app** (Tauri 2, React) shows the Day view with the timeline, agent lanes, cost and a quality footer, and handles corrections, manual entries and review. See [apps/desktop/README.md](apps/desktop/README.md).
 
-New since 0.12.0, not in a release yet:
+New in 0.13.0:
 - **Session search** (Sessions): find the sessions of a day, week or month by name, folder, branch, repository or ID, and filter by provider, project, branch, model, tool, target, subagents and minimum estimated cost. It searches metadata only; there is no full-text search.
 - **Suggestions and bindings:** an issue key in a session's branch name (`tracr-12-checkout`) is suggested in the session's sheet. *Bind* puts your work time in that session on the issue; *Not this* rejects the suggestion for that session until you take the rejection back. The sheet also binds the session, or its whole repository from now on, to any project, category or label, and changes or ends a binding, from now on or from its start. A binding never changes how much time is counted. Settings → Projects lists all bindings and ends them from now on; time before the end stays bound.
 - **Cost per target** (Projects → Targets): agent time, tokens and estimated API cost per issue, project, category or repository. Every request counts for what its session was bound to when it started. Requests with disagreeing bindings are shown on their own line.

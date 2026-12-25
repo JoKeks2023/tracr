@@ -1,6 +1,6 @@
 # Checklist: release 0.13.0
 
-**Not approved.** Section 1 is done on the local branch `release-0.13.0` (2026-12-25). Nothing is tagged or published. Steps follow [docs/release.md](../../release.md). Line numbers are those of `9800a52`.
+**Approved on 2026-12-25.** Published without a PKG. Steps follow [docs/release.md](../../release.md). Line numbers are those of `9800a52`.
 
 **Starting point:** 0.12.0 is tag `v0.12.0` = `50a3479` (merge of #43, 2026-11-05), confirmed by the remote tag and `gh release view v0.12.0`.
 
@@ -71,7 +71,8 @@ Values come from the output of `sign-release.sh`.
 
 ## Needs a person
 
-- [ ] **Signing and notarization:** both Developer ID certificates in the login keychain, the `tracr-notary` profile, and permission for the terminal to control Finder.
+- [x] **Signing and notarization:** done on 2026-12-25 with the Xcode account ([T-0059](../T-0059_sign-with-xcode/04_impl_report.md)). There is no PKG: README, download page and `/download/pkg` have to say so or keep pointing to 0.12.0.
+- [ ] **A downloaded DMG:** open it in Finder on a Mac that got it through a browser.
 - [ ] **Accounts:** pushing the Homebrew tap, Cloudflare login for the website.
 - [ ] **A real ledger:** the update from 0.12.0 was run with the 0.13.0 app on invented data (270,000 records, 900 sessions: backup, migration and rebuild in 27 s, [T-0048](../T-0048_dependency-updates/04_impl_report.md)). Not verified on real data from 0.12.0, nor opening a real ledger with SQLite 3.55. 0.12.0 cannot open the ledger afterwards, so keep the backup.
 - [ ] **Menu bar:** icon, popover, right-click menu.
