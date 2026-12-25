@@ -6,7 +6,7 @@ import { periodLabel, type Scope } from "../nav";
 import { ChatView, type ChatJump } from "../Chat";
 import { SessionDetail } from "../SessionDetail";
 import { FilesView } from "../SessionFiles";
-import { ContextView, ToolsView, TraceView, useOutcomes, useTrace } from "../SessionInsights";
+import { ContextView, ToolsView, TraceView, useAbout, useOutcomes, useTrace } from "../SessionInsights";
 import type { CostView, ProjectEntry, ProjectOverview, SessionDay, SessionList, TargetEntry, TargetOverview, TargetSession } from "../types";
 import { Stat } from "./ui";
 
@@ -59,6 +59,8 @@ function SessionPage({ s, list, onBack, backLabel }: { s: SessionDay; list: Sess
   useEffect(() => (setTab("overview"), setJump(null)), [s.session_id]);
   const { trace, error } = useTrace(s.session_id, needsTrace);
   const outcomes = useOutcomes(s.session_id, tab === "trace" || tab === "tools");
+  const about = useAbout(s.session_id);
+  const names = useMemo(() => new Map((about?.agents ?? []).flatMap((a) => (a.label ? [[a.agent, a.label] as const] : []))), [about]);
   const toChat = (j: ChatJump) => (setJump(j), setTab("chat"));
   return (
     <div className="body">
@@ -67,7 +69,19 @@ function SessionPage({ s, list, onBack, backLabel }: { s: SessionDay; list: Sess
       </div>
       <header>
         <h2 className="pj-title">{s.label ?? t("noWorkingDir")}</h2>
+        {about?.title && <p className="pj-about" title={t(about.title_by_you ? "titleByYou" : "titleByClaude")}>{about.title}</p>}
         <div className="vnote mono">{s.native_session_id}</div>
+        {about && (about.worktree_path || about.pull_requests.length > 0) && (
+          <div className="chips pj-links">
+            {about.worktree_path && <span className="chip" title={about.worktree_path}>{t("worktreeChip", { name: about.worktree_branch ?? about.worktree_path.split("/").pop()! })}</span>}
+            {about.pull_requests.slice(-8).map((p) => (
+              <button key={`${p.repository}#${p.number}`} className="chip" title={t("prOpen")} onClick={() => void api.openPullRequest(s.session_id, p.repository, p.number).catch(() => undefined)}>
+                {p.repository.split("/")[1]}#{p.number}
+              </button>
+            ))}
+            {about.pull_requests.length > 8 && <span className="vnote">{t("prMore", { n: about.pull_requests.length - 8 })}</span>}
+          </div>
+        )}
       </header>
       <div className="seg" role="group" aria-label={t("tabsAria")} style={{ alignSelf: "flex-start" }}>
         {(["overview", "chat", "files", "trace", "context", "tools"] as const).map((k) => (
@@ -78,11 +92,11 @@ function SessionPage({ s, list, onBack, backLabel }: { s: SessionDay; list: Sess
       </div>
       <div className="panel">
         {tab === "overview" && <SessionDetail s={s} tz={list.timezone} pricing={list.pricing} range />}
-        {tab === "chat" && <ChatView key={`${s.session_id}/${jump?.call ?? ""}`} sessionId={s.session_id} jump={jump} />}
+        {tab === "chat" && <ChatView key={`${s.session_id}/${jump?.agent ?? ""}/${jump?.call ?? ""}`} sessionId={s.session_id} jump={jump} names={names} />}
         {tab === "files" && <FilesView sessionId={s.session_id} onChat={toChat} />}
         {needsTrace && error && <p className="vnote">{error}</p>}
         {needsTrace && !error && !trace && <p className="vnote">…</p>}
-        {tab === "trace" && trace && <TraceView trace={trace} outcomes={outcomes} onChat={toChat} />}
+        {tab === "trace" && trace && <TraceView trace={trace} outcomes={outcomes} about={about} onChat={toChat} />}
         {tab === "context" && trace && <ContextView trace={trace} sessionId={s.session_id} />}
         {tab === "tools" && trace && <ToolsView trace={trace} outcomes={outcomes} />}
       </div>

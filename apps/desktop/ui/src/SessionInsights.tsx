@@ -3,7 +3,7 @@ import { api, errorText } from "./api";
 import type { ChatJump } from "./Chat";
 import { compact, duration, hhmm, money, shortId } from "./format";
 import { t } from "./i18n";
-import type { Outcome, SessionContext, SessionOutcomes, SessionTrace, TraceActor, TraceTool } from "./types";
+import type { Outcome, SessionAbout, SessionContext, SessionOutcomes, SessionTrace, TraceActor, TraceTool } from "./types";
 
 /** Loads the trace once per session; the three views share it. */
 export function useTrace(sessionId: string, enabled: boolean) {
@@ -38,6 +38,21 @@ export function useOutcomes(sessionId: string, enabled: boolean): SessionOutcome
       live = false;
     };
   }, [sessionId, enabled]);
+  return data;
+}
+
+/** What the session is about. Null while loading or when it cannot be read. */
+export function useAbout(sessionId: string): SessionAbout | null {
+  const [data, setData] = useState<SessionAbout | null>(null);
+  useEffect(() => {
+    setData(null);
+    let live = true;
+    // The page stands without it, so an error only leaves these details out.
+    api.sessionAbout(sessionId).then((v) => live && setData(v)).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [sessionId]);
   return data;
 }
 
@@ -156,7 +171,34 @@ function Problems({ trace, outcomes, onChat }: { trace: SessionTrace; outcomes: 
   );
 }
 
-export function TraceView({ trace, outcomes, onChat }: { trace: SessionTrace; outcomes: SessionOutcomes | null; onChat: (jump: ChatJump) => void }) {
+/** Which call started which subagent, in the order they were started. */
+function Agents({ trace, about, onChat }: { trace: SessionTrace; about: SessionAbout | null; onChat: (jump: ChatJump) => void }) {
+  if (!about || about.agents.length === 0) return null;
+  const at = new Map(trace.tools.map((x) => [x.call, x.at]));
+  const names = new Map(about.agents.map((a) => [a.agent, a.label]));
+  const run = new Map(trace.actors.map((a) => [a.native_agent_id, a.segments.reduce((n, [s, e]) => n + e - s, 0)]));
+  const rows = [...about.agents].sort((a, b) => (at.get(a.call) ?? 0) - (at.get(b.call) ?? 0));
+  return (
+    <section>
+      <h3 className="out-title">{t("agentsTitle", { n: rows.length })}</h3>
+      <ul className="out">
+        {rows.map((a) => (
+          <li key={a.agent}>
+            <span className="mono">{at.has(a.call) ? hhmm(at.get(a.call)!, trace.timezone) : "—"}</span>
+            <span className="ag-name" title={a.agent}>{a.label ?? t("fileByAgent", { id: shortId(a.agent) })}</span>
+            {a.parent && <span className="vnote">{t("agentFrom", { name: names.get(a.parent) ?? shortId(a.parent) })}</span>}
+            {run.has(a.agent) && <span className="mono vnote">{duration(run.get(a.agent)!)}</span>}
+            <button className="btn s" onClick={() => onChat({ agent: a.parent, call: a.call })}>{t("agentCall")}</button>
+            <button className="btn s" onClick={() => onChat({ agent: a.agent, call: null })}>{t("chatOpenAgent")}</button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function TraceView({ trace, outcomes, about, onChat }: { trace: SessionTrace; outcomes: SessionOutcomes | null; about: SessionAbout | null; onChat: (jump: ChatJump) => void }) {
+  const names = new Map((about?.agents ?? []).map((a) => [a.agent, a.label]));
   const bad = useMemo(() => byCall(outcomes), [outcomes]);
   const width = 720;
   const lanes = useMemo(
@@ -181,7 +223,7 @@ export function TraceView({ trace, outcomes, onChat }: { trace: SessionTrace; ou
       <svg viewBox={`0 0 ${LABEL_W + width} ${height}`} width="100%" role="img" aria-hidden="true">
         <text x={0} y={LANE_H / 2 + 4} className="trace-label">{t("traceYou")}</text>
         {lanes.map((a, i) => (
-          <text key={a.actor_id} x={0} y={top + i * LANE_H + LANE_H / 2 + 4} className="trace-label">{actorLabel(a)}</text>
+          <text key={a.actor_id} x={0} y={top + i * LANE_H + LANE_H / 2 + 4} className="trace-label">{actorLabel(a)}<title>{names.get(a.native_agent_id ?? "") ?? actorLabel(a)}</title></text>
         ))}
         {[0, ...lanes.map((_, i) => i + 1)].map((i) => (
           <line key={i} x1={LABEL_W} x2={LABEL_W + width} y1={i * LANE_H + LANE_H} y2={i * LANE_H + LANE_H} className="trace-rule" />
@@ -235,6 +277,7 @@ export function TraceView({ trace, outcomes, onChat }: { trace: SessionTrace; ou
       </figcaption>
     </figure>
     <CostCurve trace={trace} x={axis.x} />
+    <Agents trace={trace} about={about} onChat={onChat} />
     <Problems trace={trace} outcomes={outcomes} onChat={onChat} />
     </div>
   );

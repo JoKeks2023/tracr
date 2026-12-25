@@ -523,6 +523,38 @@ async fn session_context(
         .map_err(err)
 }
 
+/// Title, worktree, pull requests and started subagents, read on demand.
+#[tauri::command]
+async fn session_about(
+    ctx: tauri::State<'_, Ctx>,
+    session_id: String,
+) -> Result<tracr_app::about::SessionAbout, String> {
+    Reader::open(&ctx.dir()?)
+        .and_then(|r| r.session_about(&session_id))
+        .map_err(err)
+}
+
+/// Opens a pull request of this session on github.com in the browser.
+#[tauri::command]
+async fn open_pull_request(
+    ctx: tauri::State<'_, Ctx>,
+    session_id: String,
+    repository: String,
+    number: u64,
+) -> Result<(), String> {
+    let url = Reader::open(&ctx.dir()?)
+        .and_then(|r| r.session_about(&session_id))
+        .and_then(|a| tracr_app::about::pull_request_url(&a, &repository, number))
+        .map_err(err)?;
+    let done = std::process::Command::new("open")
+        .arg(url)
+        .status()
+        .map_err(|e| e.to_string())?;
+    done.success()
+        .then_some(())
+        .ok_or_else(|| "macOS could not open the address".to_owned())
+}
+
 /// One page of a session's conversation, read on demand.
 #[tauri::command]
 async fn session_chat(
@@ -1688,6 +1720,8 @@ fn main() {
             session_chat,
             session_outcomes,
             session_context,
+            session_about,
+            open_pull_request,
             refresh,
             export_csv,
             export_everything,

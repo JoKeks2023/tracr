@@ -574,6 +574,27 @@ export interface SessionTrace {
   currency: string;
 }
 
+export interface StartedAgent {
+  agent: string;
+  /** The task's short description, as the starting agent wrote it. */
+  label: string | null;
+  /** The call that started it, and in whose conversation (null: the main one). */
+  call: string;
+  parent: string | null;
+}
+
+/** What a session is about; read on demand, never stored. */
+export interface SessionAbout {
+  session_id: string;
+  title: string | null;
+  title_by_you: boolean;
+  worktree_path: string | null;
+  worktree_branch: string | null;
+  pull_requests: { repository: string; number: number }[];
+  agents: StartedAgent[];
+  unreadable: number;
+}
+
 export type ContextKind = "system" | "tools" | "mcp" | "skills" | "instructions" | "messages" | "calls" | "results" | "reminders";
 
 /** How full the context is, and with what; read on demand, never stored. */
