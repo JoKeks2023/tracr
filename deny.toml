@@ -23,6 +23,8 @@ ignore = []
 allow = [
     "Apache-2.0",
     "BSD-3-Clause",
+    # Boost Software License (not Business Source): xxhash-rust, for notify 9.
+    "BSL-1.0",
     "CC0-1.0",
     "MIT",
     "MPL-2.0",
