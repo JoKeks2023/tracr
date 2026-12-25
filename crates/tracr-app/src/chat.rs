@@ -17,6 +17,7 @@ use tracr_core::events::FactKind;
 use tracr_core::evidence::ExtractOutcome;
 use tracr_core::time::UtcMillis;
 
+use crate::outcomes::{self, Outcome};
 use crate::transcripts;
 
 /// Entries per page.
@@ -64,7 +65,8 @@ pub struct ChatTool {
     pub call: Option<String>,
     pub result: Option<String>,
     pub result_omitted: usize,
-    pub failed: bool,
+    /// Set when the call did not go through.
+    pub outcome: Option<Outcome>,
     pub finished_at: Option<i64>,
     /// The subagent this call started, if its conversation can be opened.
     pub agent: Option<String>,
@@ -197,7 +199,7 @@ impl Sink {
                 call: id.map(str::to_owned),
                 result: None,
                 result_omitted: 0,
-                failed: false,
+                outcome: None,
                 finished_at: None,
                 agent: None,
             });
@@ -212,7 +214,7 @@ impl Sink {
         call: Option<&str>,
         text: &str,
         images: usize,
-        failed: bool,
+        outcome: Option<Outcome>,
         agent: Option<&str>,
     ) -> Option<()> {
         let index = *self.calls.get(call?)?;
@@ -224,7 +226,7 @@ impl Sink {
                 let (text, omitted) = cut(text, limit);
                 tool.result = Some(text);
                 tool.result_omitted = omitted;
-                tool.failed = failed;
+                tool.outcome = outcome;
                 tool.finished_at = at;
                 tool.agent = agent.map(str::to_owned);
             }
@@ -319,7 +321,7 @@ impl Claude<'_> {
                 .filter(|a| self.agents.iter().any(|k| k == a));
             for b in results {
                 let (text, images) = content_text(&b["content"]);
-                let failed = b["is_error"].as_bool().unwrap_or(false);
+                let failed = (b["is_error"] == true).then(|| outcomes::outcome(r, &b["content"]));
                 sink.result(at, b["tool_use_id"].as_str(), &text, images, failed, agent);
             }
             return;
@@ -436,7 +438,7 @@ fn codex_line(text: &str, model: &mut Option<String>, sink: &mut Sink) {
         }
         (Some("response_item"), Some("custom_tool_call_output" | "function_call_output")) => {
             let (text, images) = content_text(&p["output"]);
-            sink.result(at, p["call_id"].as_str(), &text, images, false, None);
+            sink.result(at, p["call_id"].as_str(), &text, images, None, None);
         }
         _ => {}
     }
@@ -446,12 +448,13 @@ fn usages(derived: &Connection, session_id: &str) -> Result<(Usages, String)> {
     let mut stmt = derived.prepare(
         "SELECT u.dedup_identity, u.input_fresh, u.cache_read, u.cache_creation, u.output,
                 c.amount_nano, c.status, c.currency
-         FROM usage_record u LEFT JOIN cost_estimate c ON c.usage_id = u.id
+         FROM usage_record u
+         LEFT JOIN cost_estimate c ON c.usage_id = u.id AND c.pricing_revision = ?2
          WHERE u.session_id = ?1 AND u.dedup_identity IS NOT NULL
          ORDER BY u.canonical",
     )?;
     let (mut out, mut currency) = (HashMap::new(), "USD".to_owned());
-    let mut rows = stmt.query([session_id])?;
+    let mut rows = stmt.query([session_id, &crate::pricing::bundled().revision])?;
     while let Some(r) = rows.next()? {
         if let Some(c) = r.get::<_, Option<String>>(7)? {
             currency = c;

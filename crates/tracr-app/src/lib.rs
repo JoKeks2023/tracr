@@ -20,6 +20,7 @@ pub mod fleet;
 pub mod hooks;
 pub mod limits;
 pub mod manual;
+pub mod outcomes;
 pub mod pricing;
 pub mod projects;
 pub mod quota;
@@ -855,6 +856,17 @@ impl Reader {
             self.reporting_zone()?.name,
             session_id,
             query,
+        )
+    }
+
+    /// The tool calls of a session that failed or were stopped. Read on demand
+    /// from the approved provider folders, never stored (T-0053).
+    pub fn session_outcomes(&self, session_id: &str) -> Result<outcomes::SessionOutcomes> {
+        outcomes::session_outcomes(
+            &self.conn,
+            &self.derived()?,
+            &self.provider_paths()?,
+            session_id,
         )
     }
 

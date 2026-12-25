@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, errorText } from "./api";
-import { compact, duration, hhmm, shortId } from "./format";
+import type { ChatJump } from "./Chat";
+import { compact, duration, hhmm, money, shortId } from "./format";
 import { t } from "./i18n";
-import type { SessionTrace, TraceActor } from "./types";
+import type { Outcome, SessionOutcomes, SessionTrace, TraceActor, TraceTool } from "./types";
 
 /** Loads the trace once per session; the three views share it. */
 export function useTrace(sessionId: string, enabled: boolean) {
@@ -23,6 +24,29 @@ export function useTrace(sessionId: string, enabled: boolean) {
   }, [sessionId, enabled]);
   return { trace, error };
 }
+
+/** Which calls did not go through. Null while loading or when it cannot be read. */
+export function useOutcomes(sessionId: string, enabled: boolean): SessionOutcomes | null {
+  const [data, setData] = useState<SessionOutcomes | null>(null);
+  useEffect(() => {
+    setData(null);
+    if (!enabled) return;
+    let live = true;
+    // The trace stands without it, so an error only leaves the outcomes out.
+    api.sessionOutcomes(sessionId).then((v) => live && setData(v)).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [sessionId, enabled]);
+  return data;
+}
+
+/** Outcomes by call, only when every transcript could be read. */
+function byCall(o: SessionOutcomes | null): Map<string, Outcome> | null {
+  return o?.supported && o.unreadable === 0 ? new Map(o.calls.map((c) => [c.call, c.outcome])) : null;
+}
+
+export const OUTCOME_LABEL = { failed: "outFailed", blocked: "outBlocked", refused: "outRefused" } as const;
 
 type Category = "read" | "write" | "exec" | "agent" | "mcp" | "other";
 const CAT_LABEL = { read: "catRead", write: "catWrite", exec: "catExec", agent: "catAgent", mcp: "catMcp", other: "catOther" } as const;
@@ -71,14 +95,76 @@ function actorLabel(a: TraceActor): string {
 const LABEL_W = 96;
 const LANE_H = 30;
 
-export function TraceView({ trace }: { trace: SessionTrace }) {
+/** Estimated cost adding up over the session, on the same time axis as the lanes. */
+function CostCurve({ trace, x }: { trace: SessionTrace; x: (at: number) => number }) {
+  const priced = trace.points.filter((p) => p.amount_nano !== null);
+  if (priced.length === 0) return null;
+  const total = priced.reduce((n, p) => n + p.amount_nano!, 0);
+  const least = priced.length < trace.points.length || priced.some((p) => p.partial);
+  const h = 56;
+  let sum = 0;
+  let d = `M0,${h}`;
+  for (const p of priced) {
+    const px = x(p.at).toFixed(1);
+    d += ` L${px},${(h - (sum / total) * (h - 6)).toFixed(1)}`;
+    sum += p.amount_nano!;
+    d += ` L${px},${(h - (sum / total) * (h - 6)).toFixed(1)}`;
+  }
+  d += ` L${720},6`;
+  const text = `${least ? "≥ " : ""}${money(total, trace.currency)}`;
+  return (
+    <figure className="context-chart" aria-label={t("traceCostAria", { cost: text })}>
+      <svg viewBox={`0 0 ${LABEL_W + 720} ${h + 2}`} width="100%" aria-hidden="true">
+        <text x={0} y={18} className="trace-label">{t("traceCost")}</text>
+        <text x={0} y={36} className="trace-axis">{text}</text>
+        <g transform={`translate(${LABEL_W} 0)`}>
+          <path d={`${d} L720,${h} Z`} className="ctx-area" />
+          <path d={d} className="ctx-line" />
+        </g>
+      </svg>
+    </figure>
+  );
+}
+
+/** Failed and stopped calls as a list: the ticks in the drawing are too small to hit or to read aloud. */
+function Problems({ trace, outcomes, onChat }: { trace: SessionTrace; outcomes: SessionOutcomes | null; onChat: (jump: ChatJump) => void }) {
+  const [all, setAll] = useState(false);
+  if (!outcomes) return null;
+  if (!outcomes.supported) return <p className="vnote">{t("outUnsupported")}</p>;
+  if (outcomes.unreadable > 0) return <p className="vnote">{t("filesUnreadable", { n: outcomes.unreadable })}</p>;
+  if (outcomes.calls.length === 0) return <p className="vnote">{t("outNone")}</p>;
+  const tools = new Map(trace.tools.map((x) => [x.call, x]));
+  const rows = outcomes.calls
+    .map((c) => ({ ...c, tool: tools.get(c.call) as TraceTool | undefined }))
+    .sort((a, b) => (a.tool?.at ?? 0) - (b.tool?.at ?? 0));
+  return (
+    <section>
+      <h3 className="out-title">{t("outTitle", { n: rows.length })}</h3>
+      <ul className="out">
+        {(all ? rows : rows.slice(0, 8)).map((r) => (
+          <li key={r.call}>
+            <span className="mono">{r.tool ? hhmm(r.tool.at, trace.timezone) : "—"}</span>
+            <span className="mono">{r.tool?.name ?? t("chatTool")}</span>
+            <span className={`chip${r.outcome === "failed" ? " hot" : ""}`}>{t(OUTCOME_LABEL[r.outcome])}</span>
+            {r.agent && <span className="vnote">{t("fileByAgent", { id: shortId(r.agent) })}</span>}
+            <button className="btn s" onClick={() => onChat({ agent: r.agent, call: r.call })}>{t("fileInChat")}</button>
+          </li>
+        ))}
+      </ul>
+      {rows.length > 8 && <button className="btn s" onClick={() => setAll(!all)}>{all ? t("outLess") : t("outAll", { n: rows.length })}</button>}
+    </section>
+  );
+}
+
+export function TraceView({ trace, outcomes, onChat }: { trace: SessionTrace; outcomes: SessionOutcomes | null; onChat: (jump: ChatJump) => void }) {
+  const bad = useMemo(() => byCall(outcomes), [outcomes]);
   const width = 720;
   const lanes = useMemo(
     () => [...trace.actors].sort((a, b) => Number(a.actor_kind === "known") - Number(b.actor_kind === "known")),
     [trace],
   );
   const axis = useMemo(() => {
-    const times = [trace.start, trace.end, ...trace.prompts, ...trace.tools.map((x) => x.at), ...trace.actors.flatMap((a) => a.segments.flat())];
+    const times = [trace.start, trace.end, ...trace.prompts, ...trace.tools.map((x) => x.at), ...trace.points.map((p) => p.at), ...trace.actors.flatMap((a) => a.segments.flat())];
     return buildAxis(times, width);
   }, [trace]);
   if (trace.tools.length === 0 && trace.prompts.length === 0 && trace.actors.every((a) => a.segments.length === 0)) {
@@ -90,6 +176,7 @@ export function TraceView({ trace }: { trace: SessionTrace }) {
   const height = top + lanes.length * LANE_H + 22;
   const ticks = [trace.start, trace.end];
   return (
+    <div>
     <figure className="trace" aria-label={t("traceAria", { tools: trace.tools.length, prompts: trace.prompts.length, actors: lanes.length })}>
       <svg viewBox={`0 0 ${LABEL_W + width} ${height}`} width="100%" role="img" aria-hidden="true">
         <text x={0} y={LANE_H / 2 + 4} className="trace-label">{t("traceYou")}</text>
@@ -120,11 +207,12 @@ export function TraceView({ trace }: { trace: SessionTrace }) {
         {trace.tools.map((tool, k) => {
           const cat = toolCategory(tool.name, tool.kind);
           const lane = laneOf(tool.actor_id);
+          const out = tool.call ? bad?.get(tool.call) : undefined;
           const x = LABEL_W + axis.x(tool.at);
           const y = top + lane * LANE_H;
           return (
-            <line key={k} x1={x} x2={x} y1={y + 5} y2={y + LANE_H - 5} className={`trace-tool cat-${cat}`}>
-              <title>{`${tool.name} · ${t(CAT_LABEL[cat])} · ${hhmm(tool.at, tz)}`}</title>
+            <line key={k} x1={x} x2={x} y1={y + 5} y2={y + LANE_H - 5} className={`trace-tool cat-${cat}${out ? " out" : ""}`}>
+              <title>{`${tool.name} · ${t(CAT_LABEL[cat])} · ${hhmm(tool.at, tz)}${out ? ` · ${t(OUTCOME_LABEL[out])}` : ""}`}</title>
             </line>
           );
         })}
@@ -146,6 +234,9 @@ export function TraceView({ trace }: { trace: SessionTrace }) {
         {t("traceLegend")}
       </figcaption>
     </figure>
+    <CostCurve trace={trace} x={axis.x} />
+    <Problems trace={trace} outcomes={outcomes} onChat={onChat} />
+    </div>
   );
 }
 
@@ -200,7 +291,18 @@ export function ContextView({ trace }: { trace: SessionTrace }) {
   );
 }
 
-export function ToolsView({ trace }: { trace: SessionTrace }) {
+/** A count and its share of all calls. */
+function Share({ n, of }: { n: number; of: number }) {
+  return <td className="r mono">{n === 0 ? "—" : `${n} · ${((n / of) * 100).toFixed(n / of < 0.1 ? 1 : 0)}%`}</td>;
+}
+
+export function ToolsView({ trace, outcomes }: { trace: SessionTrace; outcomes: SessionOutcomes | null }) {
+  const bad = byCall(outcomes);
+  const count = (name: string, kind: string, out: (o: Outcome) => boolean) =>
+    trace.tools.filter((x) => {
+      const o = x.name === name && x.kind === kind && x.call ? bad?.get(x.call) : undefined;
+      return o !== undefined && out(o);
+    }).length;
   if (trace.tool_summary.length === 0) return <p className="muted">{t("toolsNone")}</p>;
   const max = Math.max(...trace.tool_summary.map((x) => x.calls));
   return (
@@ -211,6 +313,8 @@ export function ToolsView({ trace }: { trace: SessionTrace }) {
             <th>{t("tabTools")}</th>
             <th>{t("toolsKind")}</th>
             <th>{t("toolsCalls")}</th>
+            {bad && <th className="r">{t("toolsFailed")}</th>}
+            {bad && <th className="r">{t("toolsStopped")}</th>}
           </tr>
         </thead>
         <tbody>
@@ -218,17 +322,19 @@ export function ToolsView({ trace }: { trace: SessionTrace }) {
             <tr key={`${x.kind}:${x.name}`}>
               <td className="mono">{x.name}</td>
               <td>{t(CAT_LABEL[toolCategory(x.name, x.kind)])}</td>
-              <td>
+              <td className="calls">
                 <span className="bar-track inline" aria-hidden>
                   <i style={{ width: `${Math.max(3, Math.round((x.calls / max) * 100))}%` }} />
                 </span>
                 <span className="mono">{x.calls}</span>
               </td>
+              {bad && <Share n={count(x.name, x.kind, (o) => o === "failed")} of={x.calls} />}
+              {bad && <Share n={count(x.name, x.kind, (o) => o !== "failed")} of={x.calls} />}
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="note">{t("toolsNote")}</p>
+      <p className="note">{t(bad ? "toolsNote" : outcomes?.supported === false ? "outUnsupported" : "toolsNoteNone")}</p>
     </div>
   );
 }

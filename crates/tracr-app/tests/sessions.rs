@@ -103,6 +103,13 @@ fn trace_lays_out_prompts_tools_and_request_sizes_without_content() {
     assert_eq!(trace.points.len(), 2);
     // fresh 10 + cache write 100 + cache read 1000, as stated by the record.
     assert_eq!(trace.points[0].context, Some(1110));
+    assert!(
+        trace
+            .points
+            .iter()
+            .all(|p| p.amount_nano.is_some_and(|n| n > 0))
+    );
+    assert_eq!(trace.tools[0].call.as_deref(), Some("toolu_msg_1"));
     assert!(trace.start < trace.end);
     // The main chain carries no agent id; the window shows every non-subagent actor as the main chain.
     assert!(

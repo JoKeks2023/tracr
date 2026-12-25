@@ -5,6 +5,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tracr_app::chat::{ChatItem, ChatQuery};
+use tracr_app::outcomes::Outcome;
 use tracr_app::{App, Reader, RootKind, SystemClock};
 use tracr_testkit::claude::ClaudeSession;
 use tracr_testkit::codex::{CodexThread, Origin};
@@ -107,7 +108,10 @@ fn a_conversation_shows_who_said_what_with_tools_and_usage() {
         ("Please add the ZEBRA", 1)
     );
     let tool = p.items[2].tool.as_ref().unwrap();
-    assert_eq!((tool.name.as_str(), tool.failed), ("Agent", true));
+    assert_eq!(
+        (tool.name.as_str(), tool.outcome),
+        ("Agent", Some(Outcome::Failed))
+    );
     assert_eq!(tool.agent.as_deref(), Some("abc123"));
     assert_eq!(tool.result_omitted, 1_000, "what is left out is said");
     assert!(p.items[1].usage.is_some());

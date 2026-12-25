@@ -438,6 +438,8 @@ export interface TraceActor {
   segments: [number, number][];
 }
 export interface TraceTool {
+  /** The provider's ID of the call, to find it in the chat. */
+  call: string | null;
   actor_id: string | null;
   name: string;
   kind: string;
@@ -450,6 +452,9 @@ export interface ToolSummary {
   calls: number;
 }
 export interface TracePoint {
+  /** Estimated cost of the request; null when unpriced. */
+  amount_nano: number | null;
+  partial: boolean;
   at: number;
   actor_id: string | null;
   model: string | null;
@@ -521,7 +526,8 @@ export interface ChatTool {
   call: string | null;
   result: string | null;
   result_omitted: number;
-  failed: boolean;
+  /** Set when the call did not go through. */
+  outcome: Outcome | null;
   finished_at: number | null;
   agent: string | null;
 }
@@ -563,6 +569,17 @@ export interface SessionTrace {
   tools: TraceTool[];
   tool_summary: ToolSummary[];
   points: TracePoint[];
+  currency: string;
+}
+
+export type Outcome = "failed" | "blocked" | "refused";
+
+/** Tool calls that did not go through; read on demand, never stored. */
+export interface SessionOutcomes {
+  session_id: string;
+  supported: boolean;
+  calls: { call: string; agent: string | null; outcome: Outcome }[];
+  unreadable: number;
 }
 
 export interface LimitWindow {

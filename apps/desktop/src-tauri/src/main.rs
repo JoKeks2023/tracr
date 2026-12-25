@@ -501,6 +501,17 @@ async fn session_files(
         .map_err(err)
 }
 
+/// Which tool calls of a session failed or were stopped, read on demand.
+#[tauri::command]
+async fn session_outcomes(
+    ctx: tauri::State<'_, Ctx>,
+    session_id: String,
+) -> Result<tracr_app::outcomes::SessionOutcomes, String> {
+    Reader::open(&ctx.dir()?)
+        .and_then(|r| r.session_outcomes(&session_id))
+        .map_err(err)
+}
+
 /// One page of a session's conversation, read on demand.
 #[tauri::command]
 async fn session_chat(
@@ -1664,6 +1675,7 @@ fn main() {
             session_files,
             open_changed_file,
             session_chat,
+            session_outcomes,
             refresh,
             export_csv,
             export_everything,

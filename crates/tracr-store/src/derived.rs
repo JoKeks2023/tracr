@@ -1266,6 +1266,7 @@ pub fn recovered_records(conn: &Connection, day: &str) -> Result<i64> {
 
 #[derive(Debug, Clone)]
 pub struct ToolCallTime {
+    pub native_id: Option<String>,
     pub actor_id: Option<String>,
     pub tool_name: Option<String>,
     pub tool_kind: Option<String>,
@@ -1273,10 +1274,10 @@ pub struct ToolCallTime {
     pub finished_at: Option<i64>,
 }
 
-/// Every tool call of a session (names and times only), in time order.
+/// Every tool call of a session (IDs, names and times only), in time order.
 pub fn tool_call_times_of(conn: &Connection, session_id: &str) -> Result<Vec<ToolCallTime>> {
     let mut stmt = conn.prepare(
-        "SELECT actor_id, tool_name, tool_kind, started_at, finished_at FROM tool_call
+        "SELECT actor_id, tool_name, tool_kind, started_at, finished_at, native_id FROM tool_call
          WHERE session_id = ?1 ORDER BY started_at, id",
     )?;
     let rows = stmt.query_map([session_id], |r| {
@@ -1286,6 +1287,7 @@ pub fn tool_call_times_of(conn: &Connection, session_id: &str) -> Result<Vec<Too
             tool_kind: r.get(2)?,
             started_at: r.get(3)?,
             finished_at: r.get(4)?,
+            native_id: r.get(5)?,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
@@ -1301,17 +1303,25 @@ pub struct UsagePointRow {
     pub cache_read: Option<i64>,
     pub cache_creation: Option<i64>,
     pub output: Option<i64>,
+    pub amount_nano: Option<i64>,
+    pub partial: bool,
 }
 
-/// Canonical, identified usage records of a session in time order (what each request carried).
-pub fn usage_points_of(conn: &Connection, session_id: &str) -> Result<Vec<UsagePointRow>> {
+/// Canonical, identified usage records of a session in time order (what each request carried and cost).
+pub fn usage_points_of(
+    conn: &Connection,
+    session_id: &str,
+    revision: &str,
+) -> Result<Vec<UsagePointRow>> {
     let mut stmt = conn.prepare(
-        "SELECT actor_id, model, extent_start, input_fresh, input_total, cache_read, cache_creation, output
-         FROM usage_record
-         WHERE session_id = ?1 AND canonical = 1 AND identified = 1 AND extent_start IS NOT NULL
-         ORDER BY extent_start, id",
+        "SELECT u.actor_id, u.model, u.extent_start, u.input_fresh, u.input_total, u.cache_read,
+                u.cache_creation, u.output, c.amount_nano, COALESCE(c.status = 'partially_priced', 0)
+         FROM usage_record u
+         LEFT JOIN cost_estimate c ON c.usage_id = u.id AND c.pricing_revision = ?2
+         WHERE u.session_id = ?1 AND u.canonical = 1 AND u.identified = 1 AND u.extent_start IS NOT NULL
+         ORDER BY u.extent_start, u.id",
     )?;
-    let rows = stmt.query_map([session_id], |r| {
+    let rows = stmt.query_map([session_id, revision], |r| {
         Ok(UsagePointRow {
             actor_id: r.get(0)?,
             model: r.get(1)?,
@@ -1321,6 +1331,8 @@ pub fn usage_points_of(conn: &Connection, session_id: &str) -> Result<Vec<UsageP
             cache_read: r.get(5)?,
             cache_creation: r.get(6)?,
             output: r.get(7)?,
+            amount_nano: r.get(8)?,
+            partial: r.get(9)?,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)

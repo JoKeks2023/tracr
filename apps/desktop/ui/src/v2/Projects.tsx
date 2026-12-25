@@ -6,7 +6,7 @@ import { periodLabel, type Scope } from "../nav";
 import { ChatView, type ChatJump } from "../Chat";
 import { SessionDetail } from "../SessionDetail";
 import { FilesView } from "../SessionFiles";
-import { ContextView, ToolsView, TraceView, useTrace } from "../SessionInsights";
+import { ContextView, ToolsView, TraceView, useOutcomes, useTrace } from "../SessionInsights";
 import type { CostView, ProjectEntry, ProjectOverview, SessionDay, SessionList, TargetEntry, TargetOverview, TargetSession } from "../types";
 import { Stat } from "./ui";
 
@@ -58,6 +58,8 @@ function SessionPage({ s, list, onBack, backLabel }: { s: SessionDay; list: Sess
   const needsTrace = tab === "trace" || tab === "context" || tab === "tools";
   useEffect(() => (setTab("overview"), setJump(null)), [s.session_id]);
   const { trace, error } = useTrace(s.session_id, needsTrace);
+  const outcomes = useOutcomes(s.session_id, tab === "trace" || tab === "tools");
+  const toChat = (j: ChatJump) => (setJump(j), setTab("chat"));
   return (
     <div className="body">
       <div>
@@ -77,12 +79,12 @@ function SessionPage({ s, list, onBack, backLabel }: { s: SessionDay; list: Sess
       <div className="panel">
         {tab === "overview" && <SessionDetail s={s} tz={list.timezone} pricing={list.pricing} range />}
         {tab === "chat" && <ChatView key={`${s.session_id}/${jump?.call ?? ""}`} sessionId={s.session_id} jump={jump} />}
-        {tab === "files" && <FilesView sessionId={s.session_id} onChat={(j) => (setJump(j), setTab("chat"))} />}
+        {tab === "files" && <FilesView sessionId={s.session_id} onChat={toChat} />}
         {needsTrace && error && <p className="vnote">{error}</p>}
         {needsTrace && !error && !trace && <p className="vnote">…</p>}
-        {tab === "trace" && trace && <TraceView trace={trace} />}
+        {tab === "trace" && trace && <TraceView trace={trace} outcomes={outcomes} onChat={toChat} />}
         {tab === "context" && trace && <ContextView trace={trace} />}
-        {tab === "tools" && trace && <ToolsView trace={trace} />}
+        {tab === "tools" && trace && <ToolsView trace={trace} outcomes={outcomes} />}
       </div>
     </div>
   );

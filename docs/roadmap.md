@@ -21,9 +21,10 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 | Chat view: conversation, tool calls and results, cost per answer | done (Codex without cost per answer), [T-0052](tasks/T-0052_session-chat/04_impl_report.md) |
 | Chat view: focus mode, Markdown | missing |
 | Search inside an open conversation | done, [T-0052](tasks/T-0052_session-chat/04_impl_report.md) |
-| Trace: failed and blocked calls, subagent branches, cumulative cost, jump to the chat | simple trace |
+| Trace: failed, blocked and refused calls, cumulative cost, jump to the chat | done for Claude Code, [T-0053](tasks/T-0053_tool-outcomes/04_impl_report.md) |
+| Trace: which call started which subagent | lanes only; the chat links them |
 | Context: share of the model's window, what fills it (system, tools, MCP, conversation) | sizes and compactions |
-| Tools: error rate, files touched | counts only |
+| Tools: error rate | done for Claude Code, [T-0053](tasks/T-0053_tool-outcomes/04_impl_report.md); files are in the Files tab |
 | Worktree, fork, pull request and Claude's own title on a session | in part |
 
 ## Stage 2: react while it runs

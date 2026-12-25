@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errorText } from "./api";
 import { compact, hhmm, modelName, money, shortId } from "./format";
 import { t } from "./i18n";
+import { OUTCOME_LABEL } from "./SessionInsights";
 import type { ChatItem, ChatPage, ChatUsage } from "./types";
 
 /** Where another tab wants the chat to open. */
@@ -88,7 +89,7 @@ function Entry({ item, term, focused, tz, currency, load, openAgent }: {
     <>
       <span className="ch-who">{tool ? tool.name : t(WHO[item.kind])}</span>
       {folded && <span className="ch-gist">{item.kind === "tool" ? gist(item.text) : item.text.split("\n")[0]}</span>}
-      {tool?.failed && <span className="chip hot">{t("chatFailed")}</span>}
+      {tool?.outcome && <span className={`chip${tool.outcome === "failed" ? " hot" : ""}`}>{t(OUTCOME_LABEL[tool.outcome])}</span>}
     </>
   );
   return (
