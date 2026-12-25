@@ -339,3 +339,6 @@
 
 /* Context window (T-0054) */
 .v2 .facts dd small { font-size: 13px; font-weight: 400; color: var(--mute); }
+
+/* Focus mode of the chat (T-0055) */
+.v2 .ch-focus { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tx-2); }

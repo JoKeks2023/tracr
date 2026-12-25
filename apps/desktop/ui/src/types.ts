@@ -509,6 +509,8 @@ export interface ChatQuery {
   call: string | null;
   find: string | null;
   full: boolean;
+  /** Only what was said: no tools, thinking or automatic input. */
+  focus: boolean;
 }
 
 export interface ChatUsage {

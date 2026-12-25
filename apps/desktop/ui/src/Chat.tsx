@@ -130,6 +130,7 @@ export function ChatView({ sessionId, jump }: { sessionId: string; jump: ChatJum
   const [agent, setAgent] = useState<string | null>(jump?.agent ?? null);
   const [start, setStart] = useState(0);
   const [call, setCall] = useState<string | null>(jump?.call ?? null);
+  const [said, setSaid] = useState(false);
   const [text, setText] = useState("");
   const [term, setTerm] = useState("");
   const [focus, setFocus] = useState<number | null>(null);
@@ -149,7 +150,7 @@ export function ChatView({ sessionId, jump }: { sessionId: string; jump: ChatJum
     setBusy(true);
     setError(null);
     api
-      .sessionChat(sessionId, { agent, start, call, find: term || null, full: false })
+      .sessionChat(sessionId, { agent, start, call, find: term || null, full: false, focus: said })
       .then((p) => {
         if (!live) return;
         setPage(p);
@@ -160,7 +161,7 @@ export function ChatView({ sessionId, jump }: { sessionId: string; jump: ChatJum
     return () => {
       live = false;
     };
-  }, [sessionId, agent, start, call, term]);
+  }, [sessionId, agent, start, call, term, said]);
 
   const go = (to: number) => {
     setCall(null);
@@ -194,7 +195,7 @@ export function ChatView({ sessionId, jump }: { sessionId: string; jump: ChatJum
     setFocus(m);
   };
   const load = (index: number) =>
-    api.sessionChat(sessionId, { agent, start: index, call: null, find: null, full: true }).then((p) => p.items[0]);
+    api.sessionChat(sessionId, { agent, start: index, call: null, find: null, full: true, focus: said }).then((p) => p.items[0]);
   const pager = total > page.items.length && (
     <div className="ch-pager">
       <button className="btn s" disabled={busy || page.start === 0} onClick={() => go(0)}>{t("chatFirst")}</button>
@@ -227,6 +228,21 @@ export function ChatView({ sessionId, jump }: { sessionId: string; jump: ChatJum
             <button className="btn s" aria-label={t("chatNextMatch")} disabled={matches.length === 0} onClick={() => step(1)}>›</button>
           </>
         )}
+        <label className="ch-focus">
+          <input
+            type="checkbox"
+            checked={said}
+            onChange={(e) => {
+              // Entries are counted differently in both views, so the page starts over.
+              setPage(null);
+              setSaid(e.target.checked);
+              setCall(null);
+              setStart(0);
+              setFocus(null);
+            }}
+          />
+          {t("chatFocus")}
+        </label>
         {page.agents.length > 0 && (
           <select className="ssel" aria-label={t("chatWhose")} value={agent ?? ""} onChange={(e) => pickAgent(e.target.value || null)}>
             <option value="">{t("chatMain")}</option>
