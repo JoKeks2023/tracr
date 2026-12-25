@@ -3,7 +3,7 @@ import { api, errorText } from "./api";
 import type { ChatJump } from "./Chat";
 import { hhmm, shortId } from "./format";
 import { t } from "./i18n";
-import type { ChangedFile, FileEdit, SessionFiles } from "./types";
+import type { ChangedFile, FileEdit, FilesOnDisk, SessionFiles } from "./types";
 
 const KIND = { create: "fileCreated", overwrite: "fileOverwritten", edit: "fileEdited" } as const;
 
@@ -60,7 +60,7 @@ function Edit({ e, tz, onChat }: { e: FileEdit; tz: string; onChat: (jump: ChatJ
   );
 }
 
-function FileRow({ f, sessionId, tz, onChat }: { f: ChangedFile; sessionId: string; tz: string; onChat: (jump: ChatJump) => void }) {
+function FileRow({ f, state, sessionId, tz, onChat }: { f: ChangedFile; state?: "changed" | "gone"; sessionId: string; tz: string; onChat: (jump: ChatJump) => void }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,6 +86,7 @@ function FileRow({ f, sessionId, tz, onChat }: { f: ChangedFile; sessionId: stri
           <span className="df-base">{f.label.slice(cut)}</span>
         </span>
         {f.created && <span className="chip">{t("fileNew")}</span>}
+        {state && <span className="chip df-state" title={t(state === "changed" ? "fileSinceNote" : "fileGone")}>{t(state === "changed" ? "fileSince" : "fileAway")}</span>}
         <span className="vnote">{f.edits.length === 1 ? t("editOne") : t("editMany", { n: f.edits.length })}</span>
         <Counts added={f.added} removed={f.removed} />
       </button>
@@ -107,15 +108,19 @@ function FileRow({ f, sessionId, tz, onChat }: { f: ChangedFile; sessionId: stri
 /** The files a session changed, each with its edits (T-0051). */
 export function FilesView({ sessionId, onChat }: { sessionId: string; onChat: (jump: ChatJump) => void }) {
   const [data, setData] = useState<SessionFiles | null>(null);
+  const [disk, setDisk] = useState<FilesOnDisk | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     setData(null);
+    setDisk(null);
     setError(null);
     let live = true;
     api
       .sessionFiles(sessionId)
       .then((v) => live && setData(v))
       .catch((e) => live && setError(errorText(e)));
+    // The list stands without it, so an error only leaves the marks out.
+    api.sessionFilesOnDisk(sessionId).then((v) => live && setDisk(v)).catch(() => undefined);
     return () => {
       live = false;
     };
@@ -134,9 +139,10 @@ export function FilesView({ sessionId, onChat }: { sessionId: string; onChat: (j
             {data.files.length === 1 ? t("fileOne") : t("fileMany", { n: data.files.length })} <Counts added={sum("added")} removed={sum("removed")} />
           </p>
           <ul className="df-files">
-            {data.files.map((f) => <FileRow key={f.path} f={f} sessionId={sessionId} tz={data.timezone} onChat={onChat} />)}
+            {data.files.map((f) => <FileRow key={f.path} f={f} state={disk?.states[f.path]} sessionId={sessionId} tz={data.timezone} onChat={onChat} />)}
           </ul>
           <p className="note">{t("filesNote")}</p>
+          {disk && disk.unchecked > 0 && <p className="note">{t(disk.unchecked === 1 ? "filesUncheckedOne" : "filesUnchecked", { n: disk.unchecked })}</p>}
         </>
       )}
     </div>

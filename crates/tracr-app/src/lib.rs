@@ -844,6 +844,16 @@ impl Reader {
         )
     }
 
+    /// Which of the session's files changed or went away afterwards (T-0058).
+    pub fn session_files_on_disk(&self, session_id: &str) -> Result<files::OnDisk> {
+        let roots: Vec<PathBuf> = self
+            .repository_roots()?
+            .into_iter()
+            .map(PathBuf::from)
+            .collect();
+        Ok(files::on_disk(&self.session_files(session_id)?, &roots))
+    }
+
     /// One page of a session's conversation. Read on demand from the approved
     /// provider folders, never stored (T-0052).
     pub fn session_chat(

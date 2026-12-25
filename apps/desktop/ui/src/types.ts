@@ -503,6 +503,13 @@ export interface SessionFiles {
   unreadable: number;
 }
 
+/** How a session's files are on disk now; a file that is as it was left is not listed. */
+export interface FilesOnDisk {
+  states: Record<string, "changed" | "gone">;
+  /** Files outside the approved repository folders: not looked at. */
+  unchecked: number;
+}
+
 export interface ChatQuery {
   agent: string | null;
   start: number;

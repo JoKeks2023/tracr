@@ -143,3 +143,61 @@ fn only_files_of_the_session_can_be_opened() {
     let e = tracr_app::files::changed_path(&f, "/elsewhere/big.txt").unwrap_err();
     assert_eq!(e.to_string(), "the file is not there any more");
 }
+
+#[test]
+fn files_written_after_the_session_are_marked_below_approved_folders_only() {
+    use std::time::{Duration, UNIX_EPOCH};
+    use tracr_app::files::{ChangedFile, FileEdit, SessionFiles, on_disk};
+
+    let dir = TempDir::new().unwrap();
+    let repo = dir.path().join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    let last = 1_790_000_000_000_i64;
+    let file = |path: &Path, written: Option<i64>| {
+        if let Some(ms) = written {
+            let f = std::fs::File::create(path).unwrap();
+            f.set_modified(UNIX_EPOCH + Duration::from_millis(ms as u64))
+                .unwrap();
+        }
+        let edit = |at| FileEdit {
+            at: Some(at),
+            agent: None,
+            call: None,
+            kind: "edit".into(),
+            user_modified: false,
+            added: 1,
+            removed: 0,
+            hunks: Vec::new(),
+            omitted: 0,
+        };
+        ChangedFile {
+            path: path.display().to_string(),
+            label: String::new(),
+            created: false,
+            added: 1,
+            removed: 0,
+            edits: vec![edit(last - 60_000), edit(last)],
+        }
+    };
+    let same = file(&repo.join("same"), Some(last + 1_000));
+    let later = file(&repo.join("later"), Some(last + 60_000));
+    let gone = file(&repo.join("gone"), None);
+    let outside = file(&dir.path().join("outside"), Some(last + 60_000));
+    let climbing = file(&repo.join("../outside"), None);
+    let expected = [
+        (later.path.clone(), "changed".to_owned()),
+        (gone.path.clone(), "gone".to_owned()),
+    ];
+    let files = SessionFiles {
+        session_id: A.into(),
+        timezone: "UTC".into(),
+        supported: true,
+        files: vec![same, later, gone, outside, climbing],
+        unreadable: 0,
+    };
+    let d = on_disk(&files, &[repo]);
+    assert_eq!(d.states, expected.into_iter().collect());
+    assert_eq!(d.unchecked, 2);
+    let none = on_disk(&files, &[]);
+    assert_eq!((none.states.len(), none.unchecked), (0, 5));
+}

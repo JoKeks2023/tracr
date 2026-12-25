@@ -17,7 +17,7 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 | Web searches in the cost estimate (#73) | done, [T-0050](tasks/T-0050_web-search-cost/04_impl_report.md) |
 | Files tab: changed files with a diff per edit, subagents included, open and show in Finder, copy patch | done for Claude Code, [T-0051](tasks/T-0051_session-files/04_impl_report.md) |
 | Files tab: jump into the chat | done, [T-0052](tasks/T-0052_session-chat/04_impl_report.md) |
-| Files tab: mark files that changed on disk afterwards | missing |
+| Files tab: mark files that changed on disk afterwards | done for Claude Code, [T-0058](tasks/T-0058_files-on-disk/04_impl_report.md) |
 | Chat view: conversation, tool calls and results, cost per answer | done (Codex without cost per answer), [T-0052](tasks/T-0052_session-chat/04_impl_report.md) |
 | Chat view: focus mode | done, [T-0055](tasks/T-0055_chat-focus/04_impl_report.md) |
 | Chat view: Markdown | done, [T-0056](tasks/T-0056_chat-markdown/04_impl_report.md) |

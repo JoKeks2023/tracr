@@ -370,3 +370,6 @@
 .v2 button.chip { border: 0; font-family: inherit; cursor: pointer; }
 .v2 button.chip:hover { color: var(--tx-hi); background: var(--line-2); }
 .v2 .ag-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Files that changed after the session (T-0058) */
+.v2 .df-state { flex: none; white-space: nowrap; }

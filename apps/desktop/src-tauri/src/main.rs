@@ -501,6 +501,18 @@ async fn session_files(
         .map_err(err)
 }
 
+/// Which files of a session changed on disk afterwards. Apart from
+/// `session_files`, so that a slow volume does not hold up the list.
+#[tauri::command]
+async fn session_files_on_disk(
+    ctx: tauri::State<'_, Ctx>,
+    session_id: String,
+) -> Result<tracr_app::files::OnDisk, String> {
+    Reader::open(&ctx.dir()?)
+        .and_then(|r| r.session_files_on_disk(&session_id))
+        .map_err(err)
+}
+
 /// Which tool calls of a session failed or were stopped, read on demand.
 #[tauri::command]
 async fn session_outcomes(
@@ -1716,6 +1728,7 @@ fn main() {
             limits_tap,
             session_trace,
             session_files,
+            session_files_on_disk,
             open_changed_file,
             session_chat,
             session_outcomes,

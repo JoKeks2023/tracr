@@ -6,7 +6,9 @@
 //! hold no file changes, which `supported` says instead of an empty list.
 
 use std::collections::{BTreeMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::io::ErrorKind;
+use std::path::{Component, Path, PathBuf};
+use std::time::UNIX_EPOCH;
 
 use anyhow::{Result, bail};
 use rusqlite::Connection;
@@ -255,6 +257,61 @@ pub fn session_files(
     out.files
         .sort_by(|a, b| (a.label == a.path, &a.label).cmp(&(b.label == b.path, &b.label)));
     Ok(out)
+}
+
+/// How the session's files are on disk now, compared with its last edit.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct OnDisk {
+    /// Path to `changed` (written after the session's last edit) or `gone`.
+    /// A file that is as the session left it is not listed.
+    pub states: BTreeMap<String, String>,
+    /// Files outside the approved repository folders: not looked at.
+    pub unchecked: usize,
+}
+
+/// The transcript notes an edit just after the file is written; some file
+/// systems keep times to two seconds only.
+const WRITE_SLACK_MS: i64 = 2_000;
+
+/// Looks at existence and time of change only, never at the content, and only
+/// below the approved repository folders (T-0058).
+pub fn on_disk(files: &SessionFiles, roots: &[PathBuf]) -> OnDisk {
+    let mut out = OnDisk::default();
+    for f in &files.files {
+        let path = Path::new(&f.path);
+        let climbs = path.components().any(|c| c == Component::ParentDir);
+        let last = f.edits.iter().filter_map(|e| e.at).max();
+        let (Some(last), false, true) = (last, climbs, roots.iter().any(|r| path.starts_with(r)))
+        else {
+            out.unchecked += 1;
+            continue;
+        };
+        let state = match std::fs::metadata(path) {
+            Ok(m) => {
+                let changed = m
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .and_then(|d| i64::try_from(d.as_millis()).ok());
+                match changed {
+                    Some(at) if at > last + WRITE_SLACK_MS => "changed",
+                    Some(_) => continue,
+                    None => {
+                        out.unchecked += 1;
+                        continue;
+                    }
+                }
+            }
+            // The folder itself being away (a volume, a removed worktree) counts too.
+            Err(e) if e.kind() == ErrorKind::NotFound => "gone",
+            Err(_) => {
+                out.unchecked += 1;
+                continue;
+            }
+        };
+        out.states.insert(f.path.clone(), state.to_owned());
+    }
+    out
 }
 
 /// The path to hand to Finder or an editor: only a file this session changed,
