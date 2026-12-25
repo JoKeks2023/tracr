@@ -10,4 +10,5 @@ Whoever removed all approved folders saw only the approval screen, although the 
 ## Validation (2026-12-25)
 - Ledger written by 0.12.0 with invented data, folder removed with 0.12.0, opened in the desktop app: migrated and rebuilt, days, projects and banner shown, nothing cut off. The button opens the settings.
 - Empty data directory: approval screen as before.
-- **Not verified:** English and light theme.
+- English: banner, projects and the button checked, nothing cut off.
+- **Not verified:** light theme.

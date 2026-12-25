@@ -1,6 +1,6 @@
 # tracr 0.13.0: draft release notes
 
-**Draft. The release is not approved.** Range: `v0.12.0` (`50a3479`, 2026-11-05) to `7bade04` on `main` (2026-12-25). Lines marked **(pending)** are not on `main` yet and drop out if their branch is not merged.
+**Draft. The release is not approved.** Range: `v0.12.0` (`50a3479`, 2026-11-05) to the branch `release-0.13.0` (2026-12-25), which is not merged yet.
 
 Earlier releases used GitHub's generated list only (0.9.0 had a short text above it). The text below goes above that list. The sources in square brackets are for review; remove them before publishing.
 
@@ -46,7 +46,7 @@ Pre-release. macOS (Apple Silicon and Intel).
 - A backup that was interrupted during an update had the name of a finished one. [T-0042]
 - The window froze when you approved a folder while tracr was still reading your history for the first time. [T-0047]
 - The app no longer asks for a terminal command when days are missing: it shows how far it is, and a button if it needs you. [T-0047]
-- Your history stays visible when no folder is approved any more. **(pending)** [T-0049]
+- Your history stays visible when no folder is approved any more. [T-0049]
 - After an update, the window says that it is updating your data. It showed a technical error until that was done. [T-0046]
 
 ## Before you update
