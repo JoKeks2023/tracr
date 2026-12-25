@@ -2,7 +2,7 @@
 
 Releases are split between GitHub and the developer's Mac:
 - **GitHub builds.** The `release-build` workflow (`.github/workflows/release-build.yml`) compiles everything unsigned when a `v*` tag is pushed.
-- **The Mac signs.** `packaging/macos/sign-release.sh` downloads that build, signs it with the Developer ID certificates from the login keychain, notarizes it with the local `tracr-notary` profile, and packages the DMGs, PKG and CLI archive.
+- **The Mac signs.** `packaging/macos/sign-release.sh` downloads that build, signs it with the Developer ID certificate from the login keychain, notarizes the app with the account that is signed in to Xcode, and packages the DMGs and the CLI archive. No password and no API key is needed.
 
 No certificate or API key is stored in GitHub. The upload, Homebrew and the website stay manual steps. The website is deployed by hand to Cloudflare.
 
@@ -10,16 +10,17 @@ No certificate or API key is stored in GitHub. The upload, Homebrew and the webs
 
 | File | Contents |
 |---|---|
-| `tracr-<version>-universal.dmg` | the desktop app (`tracr.app`) for Apple Silicon and Intel, with the `tracr` command line tool inside (`Contents/MacOS/tracr`). Signed, notarized, stapled. The main download on the website (`/download`) and what the Homebrew cask installs. |
+| `tracr-<version>-universal.dmg` | the desktop app (`tracr.app`) for Apple Silicon and Intel, with the `tracr` command line tool inside (`Contents/MacOS/tracr`). The app is signed, notarized and stapled; the DMG around it is signed only, because Xcode notarizes apps only. The main download on the website (`/download`) and what the Homebrew cask installs. |
 | `tracr-<version>-aarch64.dmg`, `tracr-<version>-x64.dmg` | the same app for one architecture (smaller), at `/download/apple-silicon` and `/download/intel` |
-| `tracr-<version>-universal.pkg` | an installer for the universal app (`/Applications/tracr.app`) that also links `/usr/local/bin/tracr` to the command line tool inside (`apps/desktop/src-tauri/pkg/postinstall`). Signed with the Developer ID Installer certificate, notarized, stapled. At `/download/pkg`. |
+| `tracr-<version>-universal.pkg` | an installer for the universal app (`/Applications/tracr.app`) that also links `/usr/local/bin/tracr` to the command line tool inside (`apps/desktop/src-tauri/pkg/postinstall`). Signed with the Developer ID Installer certificate, notarized, stapled. At `/download/pkg`. Optional: built only if that certificate and a notary profile exist. |
 | `tracr-<version>-universal-apple-darwin.tar.gz` | the command line tool alone (universal), for `brew install tracr-cli` |
 
 ## One-time setup
 
 - Developer ID Application certificate in the login keychain (`security find-identity -v -p codesigning`).
-- An App Store Connect **team** API key (role Developer), the `.p8` kept outside the repo (`~/.appstoreconnect/private_keys/`, mode 600), plus its key ID and issuer ID.
-- A notary profile for the DMG: `xcrun notarytool store-credentials tracr-notary --key <p8> --key-id <id> --issuer <uuid>`.
+- An Apple account of the team in Xcode (Settings > Accounts). `sign-release.sh` uses it for the notarization.
+- Only for the PKG and for the fallback below: an App Store Connect **team** API key (role Developer), the `.p8` kept outside the repo (`~/.appstoreconnect/private_keys/`, mode 600), plus its key ID and issuer ID.
+- Only for the PKG and for the fallback below: a notary profile, `xcrun notarytool store-credentials tracr-notary --key <p8> --key-id <id> --issuer <uuid>`.
 - The terminal app that runs the build may control Finder (System Settings, Privacy & Security, Automation). The DMG window is laid out through Finder; without the permission `bundle_dmg.sh` fails with `-1712`.
 
 ## Checklist
@@ -40,10 +41,10 @@ packaging/macos/sign-release.sh 0.9.2
 The script runs these steps:
 1. It checks the artifact's checksums and that it was built from the tag.
 2. It signs inside out: the embedded CLI first, then the app, each with the hardened runtime and a timestamp.
-3. It notarizes and staples each app.
-4. It builds each DMG with the window layout from `tauri.conf.json`, using the vendored create-dmg in `packaging/macos/create-dmg/`. It then signs, notarizes and staples the DMG.
-5. It builds the PKG (§5b, the same commands) and the CLI archive, with neutral file owners.
-6. It runs the checks from §4, scans the binaries for personal data, and prints the SHA-256, sizes and RIPEMD-160 needed for §7–8.
+3. It packs each app into an Xcode archive, uploads it with `xcodebuild -exportArchive` and fetches the notarized, stapled app with `-exportNotarizedApp`.
+4. It builds each DMG with the window layout from `tauri.conf.json`, using the vendored create-dmg in `packaging/macos/create-dmg/`. It then signs the DMG. The image is made in a neutral folder, because the window layout remembers its path.
+5. It builds the PKG if it can (§5b, the same commands) and the CLI archive, with neutral file owners.
+6. It checks the app inside each DMG, scans the binaries and the DMG window layouts for personal data, and prints the SHA-256, sizes and RIPEMD-160 needed for §7–8.
 
 The output lands in `dist/`. Continue with §6 below, without creating the tag again: it already exists.
 
