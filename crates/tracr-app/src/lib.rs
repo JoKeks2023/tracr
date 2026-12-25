@@ -4,6 +4,7 @@
 //! approving roots, importing, rebuilding the derived store, and reading
 //! statistics and day views.
 
+pub mod about;
 pub mod analytics;
 pub mod autostart;
 pub mod bindings;
@@ -843,6 +844,16 @@ impl Reader {
         )
     }
 
+    /// Which of the session's files changed or went away afterwards (T-0058).
+    pub fn session_files_on_disk(&self, session_id: &str) -> Result<files::OnDisk> {
+        let roots: Vec<PathBuf> = self
+            .repository_roots()?
+            .into_iter()
+            .map(PathBuf::from)
+            .collect();
+        Ok(files::on_disk(&self.session_files(session_id)?, &roots))
+    }
+
     /// One page of a session's conversation. Read on demand from the approved
     /// provider folders, never stored (T-0052).
     pub fn session_chat(
@@ -875,6 +886,17 @@ impl Reader {
     /// approved provider folders, never stored (T-0054).
     pub fn session_context(&self, session_id: &str) -> Result<context::SessionContext> {
         context::session_context(
+            &self.conn,
+            &self.derived()?,
+            &self.provider_paths()?,
+            session_id,
+        )
+    }
+
+    /// Title, worktree, pull requests and started subagents of a session. Read
+    /// on demand from the approved provider folders, never stored (T-0057).
+    pub fn session_about(&self, session_id: &str) -> Result<about::SessionAbout> {
+        about::session_about(
             &self.conn,
             &self.derived()?,
             &self.provider_paths()?,

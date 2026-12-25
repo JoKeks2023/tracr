@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 export type RootKind = "provider" | "repository" | "config";
 import type { BindingConfig, BindingOp, ProjectOp, ProjectsView, SessionQuery, SessionSearch, SetupView } from "./types";
-import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, ChatPage, ChatQuery, SessionContext, SessionFiles, SessionOutcomes, SessionTrace, Limits, ProjectOverview, QuotaPrefs, HooksView, AutostartView, Environment, Analytics, CostAlertPrefs, Fleet, Status, TargetOption, TargetOverview } from "./types";
+import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, ChatPage, ChatQuery, FilesOnDisk, SessionAbout, SessionContext, SessionFiles, SessionOutcomes, SessionTrace, Limits, ProjectOverview, QuotaPrefs, HooksView, AutostartView, Environment, Analytics, CostAlertPrefs, Fleet, Status, TargetOption, TargetOverview } from "./types";
 
 // The only way the window reaches tracr: its own commands (AD-12).
 export const api = {
@@ -13,9 +13,13 @@ export const api = {
   /** One session in time: actors, prompts, tool calls (names), request sizes. */
   sessionTrace: (sessionId: string) => invoke<SessionTrace>("session_trace", { sessionId }),
   sessionFiles: (sessionId: string) => invoke<SessionFiles>("session_files", { sessionId }),
+  sessionFilesOnDisk: (sessionId: string) => invoke<FilesOnDisk>("session_files_on_disk", { sessionId }),
   sessionChat: (sessionId: string, query: ChatQuery) => invoke<ChatPage>("session_chat", { sessionId, query }),
   sessionOutcomes: (sessionId: string) => invoke<SessionOutcomes>("session_outcomes", { sessionId }),
   sessionContext: (sessionId: string) => invoke<SessionContext>("session_context", { sessionId }),
+  sessionAbout: (sessionId: string) => invoke<SessionAbout>("session_about", { sessionId }),
+  openPullRequest: (sessionId: string, repository: string, number: number) =>
+    invoke<void>("open_pull_request", { sessionId, repository, number }),
   openChangedFile: (sessionId: string, path: string, reveal: boolean) =>
     invoke<void>("open_changed_file", { sessionId, path, reveal }),
   /** Percent of each limit window as the providers report it. */

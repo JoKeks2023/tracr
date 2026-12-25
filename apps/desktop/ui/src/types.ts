@@ -503,6 +503,13 @@ export interface SessionFiles {
   unreadable: number;
 }
 
+/** How a session's files are on disk now; a file that is as it was left is not listed. */
+export interface FilesOnDisk {
+  states: Record<string, "changed" | "gone">;
+  /** Files outside the approved repository folders: not looked at. */
+  unchecked: number;
+}
+
 export interface ChatQuery {
   agent: string | null;
   start: number;
@@ -572,6 +579,27 @@ export interface SessionTrace {
   tool_summary: ToolSummary[];
   points: TracePoint[];
   currency: string;
+}
+
+export interface StartedAgent {
+  agent: string;
+  /** The task's short description, as the starting agent wrote it. */
+  label: string | null;
+  /** The call that started it, and in whose conversation (null: the main one). */
+  call: string;
+  parent: string | null;
+}
+
+/** What a session is about; read on demand, never stored. */
+export interface SessionAbout {
+  session_id: string;
+  title: string | null;
+  title_by_you: boolean;
+  worktree_path: string | null;
+  worktree_branch: string | null;
+  pull_requests: { repository: string; number: number }[];
+  agents: StartedAgent[];
+  unreadable: number;
 }
 
 export type ContextKind = "system" | "tools" | "mcp" | "skills" | "instructions" | "messages" | "calls" | "results" | "reminders";

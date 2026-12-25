@@ -2,13 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errorText } from "./api";
 import { compact, hhmm, modelName, money, shortId } from "./format";
 import { t } from "./i18n";
+import { Markdown } from "./Markdown";
 import { OUTCOME_LABEL } from "./SessionInsights";
 import type { ChatItem, ChatPage, ChatUsage } from "./types";
 
 /** Where another tab wants the chat to open. */
 export interface ChatJump {
   agent: string | null;
-  call: string;
+  /** Null: from the start of that conversation. */
+  call: string | null;
 }
 
 /** Entries shown before a match that is on another page. */
@@ -108,7 +110,12 @@ function Entry({ item, term, focused, tz, currency, load, openAgent }: {
       </div>
       {open && (
         <div className="ch-body">
-          {shown.text && <div className={tool ? "ch-text ch-code" : "ch-text"}><Marked text={shown.text} term={term} /></div>}
+          {shown.text &&
+            (item.kind === "answer" || item.kind === "summary" ? (
+              <Markdown text={shown.text} mark={(s) => <Marked text={s} term={term} />} />
+            ) : (
+              <div className={tool ? "ch-text ch-code" : "ch-text"}><Marked text={shown.text} term={term} /></div>
+            ))}
           {item.images > 0 && <p className="vnote">{item.images === 1 ? t("chatImage") : t("chatImages", { n: item.images })}</p>}
           {tool && tool.result === null && <p className="vnote">{t("chatNoResult")}</p>}
           {tool?.result && <div className="ch-text ch-code ch-result"><Marked text={tool.result} term={term} /></div>}
@@ -126,7 +133,7 @@ function Entry({ item, term, focused, tz, currency, load, openAgent }: {
 }
 
 /** The conversation of a session, read on demand (T-0052). */
-export function ChatView({ sessionId, jump }: { sessionId: string; jump: ChatJump | null }) {
+export function ChatView({ sessionId, jump, names }: { sessionId: string; jump: ChatJump | null; names: Map<string, string> }) {
   const [agent, setAgent] = useState<string | null>(jump?.agent ?? null);
   const [start, setStart] = useState(0);
   const [call, setCall] = useState<string | null>(jump?.call ?? null);
@@ -247,7 +254,7 @@ export function ChatView({ sessionId, jump }: { sessionId: string; jump: ChatJum
           <select className="ssel" aria-label={t("chatWhose")} value={agent ?? ""} onChange={(e) => pickAgent(e.target.value || null)}>
             <option value="">{t("chatMain")}</option>
             {page.agents.map((a) => (
-              <option key={a} value={a}>{t("fileByAgent", { id: shortId(a) })}</option>
+              <option key={a} value={a}>{names.get(a) ?? t("fileByAgent", { id: shortId(a) })}</option>
             ))}
           </select>
         )}

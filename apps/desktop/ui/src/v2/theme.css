@@ -336,9 +336,40 @@
 .v2 .out { list-style: none; margin: 0 0 8px; padding: 0; }
 .v2 .out li { display: flex; align-items: center; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 12px; }
 .v2 .out li .btn { margin-left: auto; }
+.v2 .out li .btn + .btn { margin-left: 0; }
 
 /* Context window (T-0054) */
 .v2 .facts dd small { font-size: 13px; font-weight: 400; color: var(--mute); }
 
 /* Focus mode of the chat (T-0055) */
 .v2 .ch-focus { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tx-2); }
+
+/* Markdown in the chat (T-0056) */
+.v2 .md { line-height: 1.55; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.v2 .md > * { margin: 0 0 8px; }
+.v2 .md > :last-child { margin-bottom: 0; }
+.v2 .md p, .v2 .md blockquote, .v2 .md li > span:last-child { white-space: pre-wrap; }
+.v2 .md .md-h { font-weight: 600; color: var(--tx-hi); margin-top: 12px; }
+.v2 .md > .md-h:first-child { margin-top: 0; }
+.v2 .md code { font: 0.92em var(--mono); padding: 1px 4px; border-radius: 4px; background: var(--hover); }
+.v2 .md pre { max-height: 420px; overflow: auto; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); font: 11.5px/1.55 var(--mono); white-space: pre; overflow-wrap: normal; }
+.v2 .md ul { list-style: none; padding: 0; }
+.v2 .md li { display: flex; gap: 8px; padding: 1px 0; }
+.v2 .md li > span:last-child { min-width: 0; }
+.v2 .md .md-mark { flex: none; min-width: 12px; color: var(--mute); }
+.v2 .md blockquote { padding-left: 10px; border-left: 2px solid var(--line-2); color: var(--tx-2); }
+.v2 .md .md-link { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 2px; }
+.v2 .md .md-table { overflow-x: auto; }
+.v2 .md table { border-collapse: collapse; font-size: 12px; }
+.v2 .md th, .v2 .md td { padding: 4px 10px 4px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.v2 .md th { color: var(--mute); font-weight: 500; }
+
+/* What a session is about (T-0057) */
+.v2 .pj-about { margin: 2px 0 4px; font-size: 14px; color: var(--tx-2); }
+.v2 .pj-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.v2 button.chip { border: 0; font-family: inherit; cursor: pointer; }
+.v2 button.chip:hover { color: var(--tx-hi); background: var(--line-2); }
+.v2 .ag-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Files that changed after the session (T-0058) */
+.v2 .df-state { flex: none; white-space: nowrap; }

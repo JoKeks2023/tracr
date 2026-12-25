@@ -17,16 +17,16 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 | Web searches in the cost estimate (#73) | done, [T-0050](tasks/T-0050_web-search-cost/04_impl_report.md) |
 | Files tab: changed files with a diff per edit, subagents included, open and show in Finder, copy patch | done for Claude Code, [T-0051](tasks/T-0051_session-files/04_impl_report.md) |
 | Files tab: jump into the chat | done, [T-0052](tasks/T-0052_session-chat/04_impl_report.md) |
-| Files tab: mark files that changed on disk afterwards | missing |
+| Files tab: mark files that changed on disk afterwards | done for Claude Code, [T-0058](tasks/T-0058_files-on-disk/04_impl_report.md) |
 | Chat view: conversation, tool calls and results, cost per answer | done (Codex without cost per answer), [T-0052](tasks/T-0052_session-chat/04_impl_report.md) |
 | Chat view: focus mode | done, [T-0055](tasks/T-0055_chat-focus/04_impl_report.md) |
-| Chat view: Markdown | missing |
+| Chat view: Markdown | done, [T-0056](tasks/T-0056_chat-markdown/04_impl_report.md) |
 | Search inside an open conversation | done, [T-0052](tasks/T-0052_session-chat/04_impl_report.md) |
 | Trace: failed, blocked and refused calls, cumulative cost, jump to the chat | done for Claude Code, [T-0053](tasks/T-0053_tool-outcomes/04_impl_report.md) |
-| Trace: which call started which subagent | lanes only; the chat links them |
+| Trace: which call started which subagent | done for Claude Code, [T-0057](tasks/T-0057_session-about/04_impl_report.md) |
 | Context: share of the model's window, what fills it (system, tools, MCP, conversation) | done, estimated (Codex: window only), [T-0054](tasks/T-0054_context-window/04_impl_report.md) |
 | Tools: error rate | done for Claude Code, [T-0053](tasks/T-0053_tool-outcomes/04_impl_report.md); files are in the Files tab |
-| Worktree, fork, pull request and Claude's own title on a session | in part |
+| Worktree, fork, pull request and Claude's own title on a session | done for Claude Code except forks, [T-0057](tasks/T-0057_session-about/04_impl_report.md) |
 
 ## Stage 2: react while it runs
 | Item | Today |
