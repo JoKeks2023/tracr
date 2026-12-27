@@ -387,3 +387,39 @@
 
 /* Files that changed after the session (T-0058) */
 .v2 .df-state { flex: none; white-space: nowrap; }
+
+/* Tools in the rail, their entries and texts (T-0076) */
+.v2 .rail { padding: 14px 0 8px; min-height: 0; }
+.v2 .rail-items { flex: 1; min-height: 0; width: 100%; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.v2 .rail hr { width: 52px; flex: none; margin: 5px 0; border: 0; border-top: 1px solid var(--line-2); }
+.v2 .rail .nav { flex: none; position: relative; gap: 1px; padding: 5px 0 4px; }
+.v2 .rail .nav svg { width: 17px; height: 17px; }
+.v2 .rail .nav > span:not(.badge) { max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2 .rail .nav .badge { top: 5px; right: 24px; margin: 0; }
+.v2 .pj-list-head h1 .ecount { font-style: normal; font-weight: 400; font-size: 12px; color: var(--mute); }
+.v2 .pj-list-head .seg button { flex: 1; padding-inline: 6px; }
+.v2 .pj-group { margin: 12px 12px 4px; font-size: 11px; font-weight: 600; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2 .pj-item b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2 .pj-item .t > span { flex: none; }
+.v2 .pj-item.off b { color: var(--mute); }
+.v2 .pj-sub { font-size: 12px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2 .pj-none, .v2 .pj-foot { margin: 12px; }
+.v2 .pj-foot { flex: none; padding-top: 10px; border-top: 1px solid var(--line); }
+.v2 .pj-head .chips { min-width: 0; }
+.v2 .pj-head .chip { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.v2 .doc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.v2 .doc { max-width: 52rem; display: flex; flex-direction: column; gap: 14px; user-select: text; -webkit-user-select: text; }
+.v2 .doc > .efacts { padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.v2 .doc .md { font-size: 13.5px; }
+.v2 .doc .md .md-h1 { font-size: 20px; margin-top: 18px; }
+.v2 .doc .md .md-h2 { font-size: 16px; margin-top: 18px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.v2 .doc .md .md-h3 { font-size: 14px; }
+.v2 .doc .md > .md-h:first-child { margin-top: 0; }
+.v2 .doc-raw { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font: 12px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.v2 .doc-lead { margin: 0; max-width: 52rem; color: var(--tx-2); }
+.v2 .doc-h { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--tx-2); }
+.v2 .canon { max-width: 52rem; }
+.v2 .canon .ph h2 { font-size: 14px; color: var(--tx-hi); }
+.v2 .canon.old { opacity: 0.7; }
+.v2 .canon-meta { flex: none; display: inline-flex; gap: 8px; align-items: baseline; }
+.v2 .pj-item { padding-block: 7px; gap: 2px; }

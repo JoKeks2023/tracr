@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 export type RootKind = "provider" | "repository" | "config";
 import type { BindingConfig, BindingOp, ProjectOp, ProjectsView, SessionQuery, SessionSearch, SetupView } from "./types";
-import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, ChatPage, ChatQuery, FilesOnDisk, SessionAbout, SessionContext, SessionFiles, SessionOutcomes, SessionTrace, Limits, ProjectOverview, QuotaPrefs, RangePermissions, HookRuns, HooksView, AutostartView, Jump, Environment, Analytics, Breakdown, CostAlertPrefs, McpView, NoticePrefs, SecretScan, Fleet, Status, TargetOption, TargetOverview } from "./types";
+import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, ChatPage, ChatQuery, FilesOnDisk, SessionAbout, SessionContext, SessionFiles, SessionOutcomes, SessionTrace, Limits, ProjectOverview, QuotaPrefs, RangePermissions, HookRuns, HooksView, AutostartView, Jump, DocumentText, Environment, Library, Analytics, Breakdown, CostAlertPrefs, McpView, NoticePrefs, SecretScan, Fleet, Status, TargetOption, TargetOverview } from "./types";
 
 // The only way the window reaches tracr: its own commands (AD-12).
 export const api = {
@@ -42,6 +42,10 @@ export const api = {
   autostartSet: (on: boolean) => invoke<void>("autostart_set", { on }),
   /** How Claude Code is set up and its check, read on demand from the approved Claude folder. */
   environment: () => invoke<Environment>("environment"),
+  /** Skills, commands, agents, memory, plans and canon of the approved folders: names, no text. */
+  library: () => invoke<Library>("library"),
+  document: (path: string) => invoke<DocumentText>("document", { path }),
+  openDocument: (path: string, reveal: boolean) => invoke<void>("open_document", { path, reveal }),
   hooksState: () => invoke<HooksView>("hooks_state"),
   /** Opt in or out of Claude Code's hooks (needs you, your turn); a copy of the settings is made first. */
   hooksSet: (install: boolean) => invoke<void>("hooks_set", { install }),

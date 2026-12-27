@@ -18,14 +18,14 @@ import { SessionsPage } from "./v2/SessionsPage";
 import { useQuotaPrefs } from "./v2/quota";
 import { mergeCost } from "./format";
 import "./v2/theme.css";
-import { isoToday, periodLabel, rangeOf, shiftAnchor, type Area, type Scope } from "./nav";
+import { isTool, isoToday, periodLabel, rangeOf, shiftAnchor, type Area, type Scope } from "./nav";
 import { TimerControl } from "./TimerControl";
 import { ReviewDaySheet } from "./ReviewDaySheet";
 import { ReviewList } from "./ReviewList";
 import { RootsPicker } from "./RootsPicker";
 import { SessionSheet } from "./SessionSheet";
 import { Settings } from "./v2/Settings";
-import { EnvironmentPage } from "./v2/Environment";
+import { SetupPage, TOOL_TITLE } from "./v2/Setup";
 import { Timeline } from "./Timeline";
 import { Toast } from "./Toast";
 import { compact } from "./format";
@@ -302,7 +302,7 @@ export function App() {
       case "area_projects": return setArea("projects");
       case "area_sessions": return setArea("sessions");
       case "area_limits": return setArea("limits");
-      case "area_environment": return setArea("environment");
+      case "area_environment": return setArea("check");
       case "area_worktime": return setArea("worktime");
       case "palette": return setPalette(true);
       case "jump_not_allowed": return setNotice({ text: t("jumpNotAllowed"), error: true });
@@ -338,7 +338,9 @@ export function App() {
     { id: "projects", label: t("cmdGoProjects"), hint: "⌘2", run: () => setArea("projects") },
     { id: "worktime", label: t("cmdGoWorktime"), hint: "⌘3", run: () => setArea("worktime") },
     { id: "limits", label: t("cmdGoLimits"), hint: "⌘4", run: () => setArea("limits") },
-    { id: "environment", label: t("cmdGoEnvironment"), hint: "⌘5", run: () => setArea("environment") },
+    { id: "sessions", label: t("railSessions"), hint: "", run: () => setArea("sessions") },
+    { id: "check", label: t("envCheck"), hint: "⌘5", run: () => setArea("check") },
+    ...(["plans", "hooks", "commands", "mcp", "skills", "agents", "plugins", "memory", "canon", "permissions"] as const).map((a) => ({ id: a, label: t(TOOL_TITLE[a]), hint: "", run: () => setArea(a) })),
     { id: "settings", label: t("settings"), hint: "⌘,", run: () => setArea("settings") },
     ...(days.length > 0 ? [{ id: "export", label: t("exportCsv"), hint: "⌘E", run: () => setExporting(true) }] : []),
     ...(canEditNow ? [{ id: "refresh", label: t("refresh"), hint: "⌘R", run: () => void refresh() }] : []),
@@ -415,8 +417,8 @@ export function App() {
           />
         )}
 
-        {area === "environment" && status && (
-          <EnvironmentPage status={status} onOpenSession={showProject} onError={reportError} onApproved={() => void api.status().then(setStatus)} />
+        {isTool(area) && status && (
+          <SetupPage tool={area} onTool={setArea} status={status} onOpenSession={showProject} onError={reportError} onApproved={() => void api.status().then(setStatus)} />
         )}
 
         {area === "settings" && status && (

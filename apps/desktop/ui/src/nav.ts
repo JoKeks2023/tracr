@@ -1,8 +1,12 @@
 import { locale } from "./i18n";
 
 /** The places in the sidebar. Order is the sidebar's order. */
-export type Area = "today" | "projects" | "sessions" | "worktime" | "limits" | "environment" | "settings";
-export const AREAS: Area[] = ["today", "projects", "worktime", "limits"];
+export type Tool = "plans" | "hooks" | "commands" | "mcp" | "skills" | "agents" | "plugins" | "memory" | "canon" | "permissions" | "check";
+export type Area = "today" | "projects" | "sessions" | "worktime" | "limits" | "settings" | Tool;
+export const MAIN: Area[] = ["today", "projects", "sessions", "worktime", "limits", "plans"];
+/** How the agents are set up. */
+export const TOOLS: Tool[] = ["hooks", "commands", "mcp", "skills", "agents", "plugins", "memory", "canon", "permissions", "check"];
+export const isTool = (a: Area): a is Tool => a === "plans" || (TOOLS as Area[]).includes(a);
 
 /** How wide a period the toolbar shows. Work time is always one day. */
 export type Scope = "day" | "week" | "month";

@@ -976,7 +976,41 @@ export interface Latest {
 }
 
 /** Where an environment item comes from: your own Claude folder or a plugin. */
-export type EnvOrigin = { kind: "user" } | { kind: "plugin"; plugin: string };
+export type EnvOrigin = { kind: "user" } | { kind: "plugin" | "project"; plugin: string };
+
+export interface LibraryDocument {
+  kind: "instructions" | "rule" | "memory_index" | "memory_topic" | "plan";
+  name: string;
+  /** The repository or auto-memory folder; null for your Claude folder. */
+  project: string | null;
+  path: string;
+  bytes: number;
+  modified_ms: number | null;
+}
+export interface CanonRecord {
+  title: string;
+  kind: string | null;
+  date: string | null;
+  canon: boolean;
+  superseded_by: string | null;
+  body: string;
+}
+/** What Claude is given to read: names and sizes, no text (T-0076). */
+export interface Library {
+  skills: EnvItem[];
+  commands: EnvItem[];
+  agents: EnvItem[];
+  hooks: EnvHook[];
+  mcp_servers: EnvMcpServer[];
+  memory: LibraryDocument[];
+  plans: LibraryDocument[];
+  canons: { project: string; path: string; records: CanonRecord[] }[];
+}
+export interface DocumentText {
+  path: string;
+  text: string;
+  cut: boolean;
+}
 
 export interface EnvItem {
   name: string;

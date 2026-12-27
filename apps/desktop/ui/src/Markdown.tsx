@@ -9,7 +9,7 @@ import { useMemo, type ReactNode } from "react";
 
 type Block =
   | { kind: "code"; text: string }
-  | { kind: "heading"; text: string }
+  | { kind: "heading"; level: number; text: string }
   | { kind: "quote"; text: string }
   | { kind: "para"; text: string }
   | { kind: "list"; items: { depth: number; mark: string; text: string }[] }
@@ -58,9 +58,9 @@ function parse(text: string): Block[] {
       i++;
       continue;
     }
-    const heading = /^#{1,6}\s+(.*)$/.exec(line);
+    const heading = /^(#{1,6})\s+(.*)$/.exec(line);
     if (heading) {
-      out.push({ kind: "heading", text: heading[1] });
+      out.push({ kind: "heading", level: heading[1].length, text: heading[2] });
       i++;
       continue;
     }
@@ -119,7 +119,7 @@ export function Markdown({ text, mark }: { text: string; mark: (text: string) =>
           case "code":
             return <pre key={i} tabIndex={0}>{mark(b.text)}</pre>;
           case "heading":
-            return <p key={i} className="md-h">{inline(b.text)}</p>;
+            return <p key={i} className={`md-h md-h${b.level}`} role="heading" aria-level={Math.min(6, b.level + 2)}>{inline(b.text)}</p>;
           case "quote":
             return <blockquote key={i}>{inline(b.text)}</blockquote>;
           case "para":
