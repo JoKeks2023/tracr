@@ -733,7 +733,10 @@ export interface QuotaPrefs {
   notify_waiting: boolean;
   notify_finished: boolean;
   show_automated: boolean;
+  jump_shortcut: JumpShortcut;
 }
+/** The system-wide shortcut to the session that waits for you. */
+export type JumpShortcut = "off" | "ctrl_alt_j" | "ctrl_alt_t" | "ctrl_alt_cmd_j";
 
 export interface LiveSession {
   /** Claude's own session id (`native_session_id` of a derived session). */

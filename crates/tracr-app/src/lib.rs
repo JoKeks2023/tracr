@@ -786,6 +786,26 @@ impl Reader {
             .collect())
     }
 
+    /// The sessions that wait for you, in the order the shortcut visits them.
+    pub fn waiting(&self, live: &[hooks::LiveSession]) -> Result<Vec<String>> {
+        Ok(fleet::waiting(
+            live,
+            &fleet::registry(&self.config_paths()?),
+        ))
+    }
+
+    /// The id of a session in tracr by Claude's own session id.
+    pub fn session_id(&self, native_session_id: &str) -> Option<String> {
+        self.derived()
+            .ok()?
+            .query_row(
+                "SELECT id FROM agent_session WHERE native_session_id = ?1 LIMIT 1",
+                [native_session_id],
+                |r| r.get(0),
+            )
+            .ok()
+    }
+
     /// Brings the terminal tab of a running session to the front.
     pub fn show_terminal(&self, native_session_id: &str) -> Result<terminal::Jump> {
         fleet::show_terminal(&self.config_paths()?, native_session_id)

@@ -17,6 +17,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::day::AUTOMATED_MODELS;
+use crate::hooks::{LiveSession, LiveState};
 use crate::pricing::bundled;
 use crate::terminal::{self, Jump, Processes, TerminalApp};
 
@@ -95,6 +96,36 @@ pub fn registry(config_roots: &[PathBuf]) -> Vec<RegistryEntry> {
     }
     out.sort_by_key(|e| std::cmp::Reverse(e.status_since.or(e.started_at)));
     out
+}
+
+/// The sessions that wait for you and have a terminal tab: first those with a
+/// question, the longest wait first, then those that finished, the latest
+/// first (an old one is more likely left alone than waited for). The hooks say
+/// it best; without them Claude's own registry has to do.
+pub fn waiting(live: &[LiveSession], entries: &[RegistryEntry]) -> Vec<String> {
+    let mut out: Vec<(bool, i64, &str)> = entries
+        .iter()
+        .filter(|e| e.alive && e.terminal.is_some())
+        .filter_map(|e| {
+            let id = e.native_session_id.as_str();
+            let (asks, since) = match live.iter().find(|l| l.session == id) {
+                Some(l) => match l.state {
+                    LiveState::Waiting => (true, l.since),
+                    LiveState::YourTurn => (false, l.since),
+                    LiveState::Working | LiveState::Started => return None,
+                },
+                None => match e.status.as_deref()? {
+                    "waiting" => (true, e.status_since.unwrap_or(0)),
+                    "idle" => (false, e.status_since.unwrap_or(0)),
+                    _ => return None,
+                },
+            };
+            Some((!asks, if asks { since } else { -since }, id))
+        })
+        .collect();
+    out.sort();
+    out.dedup_by_key(|x| x.2);
+    out.into_iter().map(|x| x.2.to_owned()).collect()
 }
 
 /// Brings the terminal tab of a running session to the front. Reads the
