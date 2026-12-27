@@ -7,7 +7,7 @@ import { ChatView, type ChatJump } from "../Chat";
 import { SessionDetail } from "../SessionDetail";
 import { FilesView } from "../SessionFiles";
 import { ContextView, ToolsView, TraceView, useAbout, useOutcomes, useTrace } from "../SessionInsights";
-import type { CostView, ProjectEntry, ProjectOverview, SessionDay, SessionList, TargetEntry, TargetOverview, TargetSession } from "../types";
+import type { CostView, NoticePrefs, ProjectEntry, ProjectOverview, SessionDay, SessionList, TargetEntry, TargetOverview, TargetSession } from "../types";
 import { Stat } from "./ui";
 
 const SCOPES: Scope[] = ["day", "week", "month"];
@@ -49,6 +49,23 @@ const targetRow = (e: TargetEntry): Row => ({
 
 function entryTitle(e: ProjectEntry): string {
   return e.kind === "none" ? t("projectOther") : e.label;
+}
+
+/** Mutes the notices about one project's sessions, or lets them come again. */
+function MuteButton({ entry }: { entry: ProjectEntry }) {
+  const [prefs, setPrefs] = useState<NoticePrefs | null>(null);
+  useEffect(() => {
+    void api.getNoticePrefs().then(setPrefs).catch(() => setPrefs(null));
+  }, [entry.key]);
+  if (!prefs) return null;
+  const muted = prefs.muted.some((m) => m.key === entry.key);
+  const toggle = () => {
+    const rest = prefs.muted.filter((m) => m.key !== entry.key);
+    const next = { ...prefs, muted: muted ? rest : [...rest, { key: entry.key, label: entry.label }] };
+    // Shown only once it is saved.
+    void api.setNoticePrefs(next).then(() => setPrefs(next)).catch(() => {});
+  };
+  return <button className="btn s" title={t("muteHint")} onClick={toggle}>{t(muted ? "unmuteNotices" : "muteNotices")}</button>;
 }
 
 /** A session of the project, laid out in full: overview, chat, files, trace, context, tools. */
@@ -241,7 +258,10 @@ export function Projects({
         ) : (
           <>
             <header className="pj-head">
-              <h2 className="pj-title">{current.title}</h2>
+              <div className="pj-headrow">
+                <h2 className="pj-title">{current.title}</h2>
+                {current.project && current.project.kind !== "none" && <MuteButton entry={current.project} />}
+              </div>
               <div className="chips">
                 {current.project?.repositories.map((r) => (
                   <span key={r.key} className="chip mono">{r.key}</span>

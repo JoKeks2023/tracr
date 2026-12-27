@@ -35,7 +35,7 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 | The same jump from a notice and by a system-wide shortcut | built, not tried by hand yet: [T-0061](tasks/T-0061_shortcut-and-notice/04_impl_report.md) |
 | Wait timer, time in state, last tool call and "bypass" mark on the cards | done for Claude Code, [T-0062](tasks/T-0062_card-state/04_impl_report.md) |
 | Budget per agent, 24-hour activity | missing |
-| Mute a project, quiet hours, sound | missing |
+| Mute a project, quiet hours, sound | done, [T-0063](tasks/T-0063_quiet-notices/04_impl_report.md) |
 | Background jobs and task lists | missing |
 | Read-only MCP server, off by default: ask Claude about time, sessions and cost | missing |
 

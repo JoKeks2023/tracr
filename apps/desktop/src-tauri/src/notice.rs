@@ -3,7 +3,9 @@
 //! notice, and a session has one notice that is replaced, not a pile.
 //! Elsewhere, and in an unbundled debug run, the Tauri plugin shows them.
 
+use tauri::Manager;
 use tauri_plugin_notification::NotificationExt;
+use tracr_app::{Reader, notices};
 
 /// Asks once whether tracr may notify, and starts to listen for clicks.
 pub fn init(app: &tauri::AppHandle, ask: bool) {
@@ -17,11 +19,25 @@ pub fn init(app: &tauri::AppHandle, ask: bool) {
 }
 
 /// Shows a notice. With a session (Claude's own id) it replaces that session's
-/// earlier one, and a click leads to the session.
+/// earlier one, and a click leads to the session. In the quiet hours nothing is
+/// shown, nor for a session of a muted project; nothing is made up for later.
 pub fn show(app: &tauri::AppHandle, title: &str, body: &str, session: Option<&str>) {
+    let dir = app.state::<crate::Ctx>().dir();
+    let prefs = dir.as_deref().map(notices::load).unwrap_or_default();
+    let muted = || {
+        let (Some(s), Ok(d)) = (session, &dir) else {
+            return false;
+        };
+        Reader::open(d)
+            .and_then(|r| r.muted(s, &prefs))
+            .unwrap_or(false)
+    };
+    if prefs.quiet_now() || muted() {
+        return;
+    }
     #[cfg(target_os = "macos")]
     if mac::bundled() {
-        return mac::show(title, body, session);
+        return mac::show(title, body, session, prefs.sound);
     }
     let _ = session;
     let _ = app.notification().builder().title(title).body(body).show();
@@ -49,8 +65,8 @@ mod mac {
     use objc2_user_notifications::{
         UNAuthorizationOptions, UNMutableNotificationContent, UNNotification,
         UNNotificationDefaultActionIdentifier, UNNotificationPresentationOptions,
-        UNNotificationRequest, UNNotificationResponse, UNUserNotificationCenter,
-        UNUserNotificationCenterDelegate,
+        UNNotificationRequest, UNNotificationResponse, UNNotificationSound,
+        UNUserNotificationCenter, UNUserNotificationCenterDelegate,
     };
 
     const SESSION: &str = "session:";
@@ -80,7 +96,8 @@ mod mac {
                 done: &DynBlock<dyn Fn(UNNotificationPresentationOptions)>,
             ) {
                 done.call((UNNotificationPresentationOptions::Banner
-                    | UNNotificationPresentationOptions::List,));
+                    | UNNotificationPresentationOptions::List
+                    | UNNotificationPresentationOptions::Sound,));
             }
 
             #[unsafe(method(userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:))]
@@ -118,7 +135,7 @@ mod mac {
         }
     }
 
-    pub fn show(title: &str, body: &str, session: Option<&str>) {
+    pub fn show(title: &str, body: &str, session: Option<&str>, sound: bool) {
         static COUNT: AtomicU64 = AtomicU64::new(0);
         let id = match session {
             Some(s) => format!("{SESSION}{s}"),
@@ -131,6 +148,9 @@ mod mac {
         let content = UNMutableNotificationContent::new();
         content.setTitle(&NSString::from_str(title));
         content.setBody(&NSString::from_str(body));
+        if sound {
+            content.setSound(Some(&UNNotificationSound::defaultSound()));
+        }
         let request = UNNotificationRequest::requestWithIdentifier_content_trigger(
             &NSString::from_str(&id),
             &content,

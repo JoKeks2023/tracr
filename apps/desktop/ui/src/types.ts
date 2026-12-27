@@ -735,6 +735,15 @@ export interface QuotaPrefs {
   show_automated: boolean;
   jump_shortcut: JumpShortcut;
 }
+/** Sound, quiet hours (full hours of this Mac's clock) and muted projects of the notices. */
+export interface NoticePrefs {
+  sound: boolean;
+  quiet: boolean;
+  quiet_from: number;
+  quiet_to: number;
+  /** `key` as in ProjectEntry. */
+  muted: { key: string; label: string }[];
+}
 /** The system-wide shortcut to the session that waits for you. */
 export type JumpShortcut = "off" | "ctrl_alt_j" | "ctrl_alt_t" | "ctrl_alt_cmd_j";
 

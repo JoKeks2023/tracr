@@ -781,6 +781,22 @@ async fn set_cost_alerts(
     tracr_app::costwatch::save(&ctx.dir()?, &prefs).map_err(err)
 }
 
+/// Sound, quiet hours and muted projects of the notices.
+#[tauri::command]
+async fn get_notice_prefs(
+    ctx: tauri::State<'_, Ctx>,
+) -> Result<tracr_app::notices::NoticePrefs, String> {
+    Ok(tracr_app::notices::load(&ctx.dir()?))
+}
+
+#[tauri::command]
+async fn set_notice_prefs(
+    ctx: tauri::State<'_, Ctx>,
+    prefs: tracr_app::notices::NoticePrefs,
+) -> Result<(), String> {
+    tracr_app::notices::save(&ctx.dir()?, &prefs).map_err(err)
+}
+
 /// Which Claude Code sessions run right now, with spend of the last hour and the life of their prompt cache.
 /// The Claude Code setup and its check, read on demand (T-0016).
 #[tauri::command]
@@ -1830,6 +1846,8 @@ fn main() {
             project_setup,
             get_cost_alerts,
             set_cost_alerts,
+            get_notice_prefs,
+            set_notice_prefs,
             analytics,
             hooks_state,
             hooks_set,

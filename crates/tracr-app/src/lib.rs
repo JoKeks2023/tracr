@@ -23,6 +23,7 @@ pub mod hooks;
 pub mod latest;
 pub mod limits;
 pub mod manual;
+pub mod notices;
 pub mod outcomes;
 pub mod pricing;
 pub mod projects;
@@ -805,6 +806,28 @@ impl Reader {
                 |r| r.get(0),
             )
             .ok()
+    }
+
+    /// Whether the notices of a session are muted. A session that is not imported yet is not.
+    pub fn muted(&self, native_session_id: &str, prefs: &notices::NoticePrefs) -> Result<bool> {
+        let Some(id) = self
+            .session_id(native_session_id)
+            .filter(|_| !prefs.muted.is_empty())
+        else {
+            return Ok(false);
+        };
+        let derived = self.derived()?;
+        let cwd: Option<String> =
+            derived.query_row("SELECT cwd FROM agent_session WHERE id = ?1", [&id], |r| {
+                r.get(0)
+            })?;
+        let (repository, _) = tracr_store::derived::session_repository(&derived, &id)?;
+        let keys = projects::keys_of(
+            repository.as_deref(),
+            cwd.as_deref(),
+            &projects::read_config(&self.conn)?,
+        );
+        Ok(prefs.muted.iter().any(|m| keys.contains(&m.key)))
     }
 
     /// Brings the terminal tab of a running session to the front.

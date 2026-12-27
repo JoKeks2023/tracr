@@ -4,7 +4,7 @@ import { tildify } from "../format";
 import { locale, t } from "../i18n";
 import { RootsPicker } from "../RootsPicker";
 import { targetName } from "../SessionSheet";
-import type { AutostartView, BindingConfig, BindingOp, BindingSubject, CostAlertPrefs, HooksView, JumpShortcut, Limits, ProjectOp, ProjectsView, Status, TargetOption } from "../types";
+import type { AutostartView, BindingConfig, BindingOp, BindingSubject, CostAlertPrefs, HooksView, JumpShortcut, Limits, NoticePrefs, ProjectOp, ProjectsView, Status, TargetOption } from "../types";
 import { useQuotaPrefs } from "./quota";
 import { Panel } from "./ui";
 
@@ -345,6 +345,65 @@ function CostAlerts({ onChanged }: { onChanged: (text: string, error?: boolean) 
   );
 }
 
+const HOURS = Array.from({ length: 24 }, (_, h) => h);
+
+/** When tracr keeps quiet: sound, quiet hours, muted projects. */
+function Quiet({ onChanged }: { onChanged: (text: string, error?: boolean) => void }) {
+  const [p, setP] = useState<NoticePrefs | null>(null);
+  useEffect(() => {
+    void api.getNoticePrefs().then(setP).catch((e) => onChanged(errorText(e), true));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!p) return null;
+  const set = (patch: Partial<NoticePrefs>) => {
+    const next = { ...p, ...patch };
+    setP(next);
+    void api.setNoticePrefs(next).catch((e) => (setP(p), onChanged(errorText(e), true)));
+  };
+  const toggle = (label: string, key: "sound" | "quiet", note?: string) => (
+    <Row label={label} note={note}>
+      <div className="seg" role="group" aria-label={label}>
+        <button aria-pressed={p[key]} onClick={() => set({ [key]: true })}>{t("on")}</button>
+        <button aria-pressed={!p[key]} onClick={() => set({ [key]: false })}>{t("off")}</button>
+      </div>
+    </Row>
+  );
+  const hour = (label: string, key: "quiet_from" | "quiet_to") => (
+    <Row label={label}>
+      <select className="ssel" value={p[key]} disabled={!p.quiet} aria-label={`${t("quietHours")}: ${label}`} onChange={(e) => set({ [key]: Number(e.target.value) })}>
+        {HOURS.map((h) => (
+          <option key={h} value={h}>{`${String(h).padStart(2, "0")}:00`}</option>
+        ))}
+      </select>
+    </Row>
+  );
+  return (
+    <>
+      <Panel title={t("quietTitle")}>
+        {toggle(t("noticeSound"), "sound")}
+        {toggle(t("quietHours"), "quiet", t("quietHoursNote"))}
+        {hour(t("quietFrom"), "quiet_from")}
+        {hour(t("quietTo"), "quiet_to")}
+      </Panel>
+      <Panel title={t("mutedTitle")} aside={p.muted.length > 0 ? String(p.muted.length) : undefined}>
+        {p.muted.length === 0 ? (
+          <p className="vnote">{t("mutedNone")}</p>
+        ) : (
+          <ul className="rlist">
+            {p.muted.map((m) => (
+              <li key={m.key}>
+                <span className="path">{m.label}</span>
+                <span className="acts">
+                  <button className="btn s" onClick={() => set({ muted: p.muted.filter((x) => x.key !== m.key) })}>{t("unmuteNotices")}</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+    </>
+  );
+}
+
 /** Settings: what tracr may read, projects, time zone, the Claude quota switch, recording and data, about. */
 export function Settings({
   status,
@@ -551,6 +610,7 @@ export function Settings({
                 </div>
               </Row>
             </Panel>
+            <Quiet onChanged={onChanged} />
             <Panel title={t("jumpTitle")}>
               <Row label={t("jumpShortcut")} note={t("jumpShortcutNote")}>
                 <select className="ssel" value={prefs.jumpShortcut} disabled={busy} aria-label={t("jumpShortcut")} onChange={(e) => { const jumpShortcut = e.target.value as JumpShortcut; void run(async () => (await trySet({ jumpShortcut }), null)); }}>

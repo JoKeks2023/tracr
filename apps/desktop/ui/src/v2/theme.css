@@ -162,6 +162,7 @@
 .v2 .pj-item .m { display: flex; gap: 10px; color: var(--mute); font-size: 12px; }
 .v2 .pj-detail { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .v2 .pj-head { padding: 38px 24px 12px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.v2 .pj-headrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .v2 .pj-title { margin: 0; font-size: 20px; font-weight: 600; color: var(--tx-hi); letter-spacing: -0.01em; }
 @media (max-width: 1000px) { .v2 .pj { grid-template-columns: 250px minmax(0, 1fr); } }
 
