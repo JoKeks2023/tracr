@@ -644,6 +644,29 @@ export interface Breakdown {
   mcp_server: CostPart[];
   agent: CostPart[];
 }
+/** Runs of one hook. `failed` and `unknown` are parts of `runs`. */
+export interface HookRun {
+  name: string;
+  /** Only when several hooks share the name. */
+  program: string | null;
+  number: number | null;
+  runs: number;
+  failed: number;
+  /** No outcome is recorded. */
+  unknown: number;
+  /** Runs with a recorded duration; the durations cover only these. */
+  timed: number;
+  total_ms: number | null;
+  longest_ms: number | null;
+}
+export interface HookRuns {
+  session_id: string;
+  supported: boolean;
+  hooks: HookRun[];
+  /** Hook records of a kind tracr does not know. */
+  other: number;
+  unreadable: number;
+}
 export type Decider = "you" | "auto_check" | "rule" | "safety" | "hook" | "mode" | "other";
 export interface SessionOutcomes {
   session_id: string;

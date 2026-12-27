@@ -47,7 +47,7 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 | Cost by effort, skill, MCP tool and subagent type | done per session and period for Claude Code, by MCP server instead of tool, [T-0068](tasks/T-0068_cost-breakdown/04_impl_report.md), [T-0071](tasks/T-0071_range-breakdown/04_impl_report.md) |
 | Model fallbacks | missing |
 | Insights from `/insights` (outcome, friction) | missing |
-| Hook runs: count, failures, duration | missing |
+| Hook runs: count, failures, duration | done per session for Claude Code, [T-0069](tasks/T-0069_hook-runs/04_impl_report.md) |
 | Vertex AI prices | missing |
 | Cowork sessions | missing |
 
