@@ -3,6 +3,7 @@ import { api, errorText } from "../api";
 import { tildify } from "../format";
 import { locale, t } from "../i18n";
 import { Markdown } from "../Markdown";
+import { RangeHooksView } from "../SessionHooks";
 import type { Tool } from "../nav";
 import type { CanonRecord, EnvHook, EnvItem, EnvOrigin, Environment, Library, LibraryDocument, SetupView, Status } from "../types";
 import { Asked } from "./Asked";
@@ -209,7 +210,11 @@ export function SetupPage({ tool, onTool, status, onApproved, onOpenSession, onE
       case "agents": return items([...env.agents, ...lib.agents]);
       case "plans": return documents(lib.plans, home);
       case "memory": return documents(lib.memory, home);
-      case "hooks": return hookEntries([...env.hooks, ...lib.hooks], home);
+      case "hooks":
+        return [
+          { key: "recent", title: t("permRecent"), sub: t("hookRecentSub"), body: () => <RangeHooksView onError={onError} /> },
+          ...hookEntries([...env.hooks, ...lib.hooks], home),
+        ];
       case "mcp":
         return [...env.mcp_servers, ...lib.mcp_servers].sort(byName).map((s, i) => ({
           key: `${s.name}/${i}`,
@@ -326,7 +331,7 @@ export function SetupPage({ tool, onTool, status, onApproved, onOpenSession, onE
       <aside className="pj-list" aria-label={t(TOOL_TITLE[tool])} aria-busy={busy}>
         <div className="pj-list-head">
           <div className="pj-headrow">
-            <h1>{t(TOOL_TITLE[tool])}{!few && env && lib && <em className="ecount"> {num.format(shown.length)}</em>}</h1>
+            <h1>{t(TOOL_TITLE[tool])}{!few && env && lib && <em className="ecount"> {num.format(shown.filter((e) => e.key !== "recent").length)}</em>}</h1>
             <button className="btn s" disabled={busy} title={readAt ? t("envReadFrom", { path: (env?.roots ?? []).map((r) => tildify(r, home)).join(", "), time: new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(new Date(readAt)) }) : undefined} onClick={load}>{t("envRefresh")}</button>
           </div>
           {!few && <input type="search" className="pj-search" placeholder={t("envFilter")} aria-label={t("envFilter")} value={query} onChange={(e) => setQuery(e.target.value)} />}

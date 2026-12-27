@@ -1,4 +1,4 @@
-//! Which hooks ran in a session, how often they failed and how long they took
+//! Which hooks ran in a session or a period, how often they failed and how long they took
 //! (T-0069).
 //!
 //! Read on demand from the transcripts below the approved folders, never
@@ -17,7 +17,7 @@ use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::transcripts;
+use crate::transcripts::{self, Transcript};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Hook {
@@ -53,6 +53,17 @@ const COMPANIONS: [&str; 3] = [
     "hook_additional_context",
     "hook_system_message",
     "hook_permission_decision",
+];
+
+/// What is read of a run's record.
+const FIELDS: [&str; 7] = [
+    "type",
+    "hookName",
+    "hookEvent",
+    "command",
+    "exitCode",
+    "durationMs",
+    "toolUseID",
 ];
 
 struct Run {
@@ -167,69 +178,75 @@ fn add_up(runs: Vec<Run>, prompts: &HashSet<String>) -> Vec<Hook> {
     hooks
 }
 
-pub fn hook_runs(
-    ledger: &Connection,
-    derived: &Connection,
-    roots: &[PathBuf],
-    session_id: &str,
-) -> Result<HookRuns> {
-    let source = transcripts::of_session(ledger, derived, roots, session_id)?;
-    let mut out = HookRuns {
-        session_id: session_id.to_owned(),
-        supported: source.provider == tracr_provider_claude::PRODUCER,
-        unreadable: source.unreadable,
-        ..HookRuns::default()
-    };
-    if !out.supported {
-        return Ok(out);
-    }
-    let (mut runs, mut stops) = (Vec::<Run>::new(), Vec::<Value>::new());
+/// The hook records of one transcript with their uuid, if made in `[start, end)`.
+fn records(t: &Transcript, (start, end): (i64, i64)) -> Result<Vec<Value>> {
+    let mut found = Vec::new();
+    transcripts::each_line(&t.path, |line| {
+        if !line.contains("\"hook_") && !line.contains("\"stop_hook_summary\"") {
+            return;
+        }
+        let Ok(mut record) = serde_json::from_str::<Value>(line) else {
+            return; // a line that is still being written
+        };
+        let kind = record["attachment"]["type"].as_str().unwrap_or_default();
+        let hook = record["type"] == "attachment" && kind.starts_with("hook_");
+        if !is_stop(&record) && (!hook || COMPANIONS.contains(&kind)) {
+            return;
+        }
+        // A resume copies records. Most copies still state the session the
+        // hook ran in; the others keep their uuid.
+        let session = record["sessionId"].as_str();
+        if session.is_some() && session != t.stream.native_session.as_deref() {
+            return;
+        }
+        // Without a time a record counts: it is in a session of the period.
+        let at = record["timestamp"].as_str();
+        let at = at.and_then(|a| a.parse::<jiff::Timestamp>().ok());
+        if at.is_some_and(|a| !(start..end).contains(&a.as_millisecond())) {
+            return;
+        }
+        // What a hook printed can be long and is not needed.
+        if let Some(a) = record["attachment"].as_object_mut() {
+            a.retain(|k, _| FIELDS.contains(&k.as_str()));
+        }
+        found.push(record);
+    })?;
+    Ok(found)
+}
+
+fn is_stop(record: &Value) -> bool {
+    record["type"] == "system" && record["subtype"] == "stop_hook_summary"
+}
+
+/// Adds up the hook records of any number of transcripts; every run counts
+/// once. Also says how many records are of an unknown kind.
+fn hooks_of(records: impl Iterator<Item = Value>) -> (Vec<Hook>, u32) {
+    let (mut runs, mut stops, mut other) = (Vec::<Run>::new(), Vec::<Value>::new(), 0);
     let mut seen = HashSet::new();
     // Runs with a record of their own by `toolUseID` and command, and the
     // failed ones by `toolUseID`: a Stop summary names them again.
     let mut own = HashMap::<(String, String), u32>::new();
     let mut own_failed = HashMap::<String, usize>::new();
-    for t in &source.transcripts {
-        transcripts::each_line(&t.path, |line| {
-            if !line.contains("\"hook_") && !line.contains("\"stop_hook_summary\"") {
-                return;
-            }
-            let Ok(mut record) = serde_json::from_str::<Value>(line) else {
-                return; // a line that is still being written
-            };
-            let a = &record["attachment"];
-            let kind = a["type"].as_str().unwrap_or_default();
-            let stop = record["type"] == "system" && record["subtype"] == "stop_hook_summary";
-            let hook = record["type"] == "attachment" && kind.starts_with("hook_");
-            if !stop && (!hook || COMPANIONS.contains(&kind)) {
-                return;
-            }
-            // A resume copies records. Most copies still state the session the
-            // hook ran in; the others keep their uuid.
-            let session = record["sessionId"].as_str();
-            if session.is_some() && session != t.stream.native_session.as_deref() {
-                return;
-            }
-            if let Some(id) = record["uuid"].as_str()
-                && !seen.insert(id.to_owned())
-            {
-                return;
-            }
-            if stop {
-                stops.push(record.take());
-                return;
-            }
-            let Some(r) = run(a) else {
-                out.other += 1;
-                return;
-            };
-            if let Some(id) = a["toolUseID"].as_str() {
-                *own.entry((id.to_owned(), r.command.clone())).or_default() += 1;
-                *own_failed.entry(id.to_owned()).or_default() +=
-                    usize::from(r.failed == Some(true));
-            }
-            runs.push(r);
-        })?;
+    for record in records {
+        if let Some(id) = record["uuid"].as_str()
+            && !seen.insert(id.to_owned())
+        {
+            continue;
+        }
+        if is_stop(&record) {
+            stops.push(record);
+            continue;
+        }
+        let a = &record["attachment"];
+        let Some(r) = run(a) else {
+            other += 1;
+            continue;
+        };
+        if let Some(id) = a["toolUseID"].as_str() {
+            *own.entry((id.to_owned(), r.command.clone())).or_default() += 1;
+            *own_failed.entry(id.to_owned()).or_default() += usize::from(r.failed == Some(true));
+        }
+        runs.push(r);
     }
     let mut prompts = HashSet::new();
     for s in &stops {
@@ -258,7 +275,71 @@ pub fn hook_runs(
             });
         }
     }
-    out.hooks = add_up(runs, &prompts);
+    (add_up(runs, &prompts), other)
+}
+
+pub fn hook_runs(
+    ledger: &Connection,
+    derived: &Connection,
+    roots: &[PathBuf],
+    session_id: &str,
+) -> Result<HookRuns> {
+    let source = transcripts::of_session(ledger, derived, roots, session_id)?;
+    let mut out = HookRuns {
+        session_id: session_id.to_owned(),
+        supported: source.provider == tracr_provider_claude::PRODUCER,
+        unreadable: source.unreadable,
+        ..HookRuns::default()
+    };
+    if !out.supported {
+        return Ok(out);
+    }
+    let mut found = Vec::new();
+    for t in &source.transcripts {
+        found.extend(records(t, (i64::MIN, i64::MAX))?);
+    }
+    (out.hooks, out.other) = hooks_of(found.into_iter());
+    Ok(out)
+}
+
+/// The same over all sessions of a period (T-0083).
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct RangeHooks {
+    /// Claude Code sessions that were looked at.
+    pub sessions: u32,
+    /// Sessions of a provider that does not record hook runs (Codex).
+    pub unsupported: u32,
+    pub hooks: Vec<Hook>,
+    pub other: u32,
+    pub unreadable: usize,
+}
+
+pub fn range_hooks(
+    ledger: &Connection,
+    derived: &Connection,
+    roots: &[PathBuf],
+    sessions: &[String],
+    bounds: (i64, i64),
+) -> Result<RangeHooks> {
+    let (mut out, mut all) = (RangeHooks::default(), Vec::new());
+    for id in sessions {
+        let source = transcripts::of_session(ledger, derived, roots, id)?;
+        if source.provider != tracr_provider_claude::PRODUCER {
+            out.unsupported += 1;
+            continue;
+        }
+        out.sessions += 1;
+        out.unreadable += source.unreadable;
+        all.extend(source.transcripts);
+    }
+    let mut found = Vec::new();
+    for (_, records) in transcripts::each_of(&all, |t| records(t, bounds)) {
+        match records {
+            Ok(r) => found.extend(r),
+            Err(_) => out.unreadable += 1,
+        }
+    }
+    (out.hooks, out.other) = hooks_of(found.into_iter());
     Ok(out)
 }
 

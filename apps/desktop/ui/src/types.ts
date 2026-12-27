@@ -706,6 +706,15 @@ export interface Decided {
   category: string | null;
   calls: number;
 }
+/** The hook runs of all sessions of a period. */
+export interface RangeHooks {
+  sessions: number;
+  unsupported: number;
+  hooks: HookRun[];
+  other: number;
+  unreadable: number;
+}
+
 export interface ToolUse {
   name: string;
   kind: string;

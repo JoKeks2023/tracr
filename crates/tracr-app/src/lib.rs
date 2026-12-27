@@ -1085,6 +1085,19 @@ impl Reader {
         )
     }
 
+    /// The hook runs of all sessions of a range of days (T-0083).
+    pub fn range_hooks(&self, from: &str, to: &str) -> Result<hookruns::RangeHooks> {
+        let list = self.sessions(from, to)?.sessions;
+        let ids: Vec<String> = list.into_iter().map(|s| s.session_id).collect();
+        hookruns::range_hooks(
+            &self.conn,
+            &self.derived()?,
+            &self.provider_paths()?,
+            &ids,
+            self.range_bounds(from, to)?,
+        )
+    }
+
     /// The hook runs of a session: count, failures and duration, read on
     /// demand, never stored (T-0069).
     pub fn session_hook_runs(&self, session_id: &str) -> Result<hookruns::HookRuns> {

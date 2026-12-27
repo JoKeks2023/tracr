@@ -177,7 +177,13 @@ fn runs_failures_and_durations_per_hook() {
             (("Stop", Some("b.sh"), Some(2)), (3, 0, 3), (0, None, None)),
         ]
     );
-    let all = serde_json::to_string(&h).unwrap();
+    // The same runs over a period, and none on the day before.
+    let range = r.range_hooks("2026-09-27", DAY).unwrap();
+    assert_eq!((range.sessions, range.other, range.unreadable), (1, 1, 0));
+    assert_eq!(range.hooks, h.hooks);
+    let before = r.range_hooks("2026-09-27", "2026-09-27").unwrap();
+    assert!(before.hooks.is_empty());
+    let all = serde_json::to_string(&(&h, &range)).unwrap();
     for word in [
         "OUTPUT", "SECRET", "PRIVATE", "ARGUMENT", "PROMPT", "/srv", "ask",
     ] {

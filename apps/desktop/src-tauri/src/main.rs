@@ -564,6 +564,22 @@ async fn range_permissions(
         .map_err(err)
 }
 
+/// The hook runs of a range of days. Reads all its transcripts, so only when asked.
+#[tauri::command]
+async fn range_hooks(
+    ctx: tauri::State<'_, Ctx>,
+    from: String,
+    to: String,
+) -> Result<tracr_app::hookruns::RangeHooks, String> {
+    let dir = ctx.dir()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        Reader::open(&dir).and_then(|r| r.range_hooks(&from, &to))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(err)
+}
+
 /// How the tools were used in a range of days. Reads all its transcripts, so only when asked.
 #[tauri::command]
 async fn range_tools(
@@ -2113,6 +2129,7 @@ fn main() {
             range_breakdown,
             range_permissions,
             range_tools,
+            range_hooks,
             session_hook_runs,
             session_context,
             session_about,

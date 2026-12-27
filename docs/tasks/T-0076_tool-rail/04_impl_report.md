@@ -17,7 +17,7 @@ Asked for by the product owner on 2026-12-27: tracr should be laid out like Clau
 
 ## Defaults and limits
 - 512 KB per text. MCP servers you added yourself live in `~/.claude.json`, outside the approved folder, and stay unread.
-- Not there yet: hook runs across all sessions, MCP sign-in state.
+- Not there yet: MCP sign-in state.
 
 ## Validation (2026-12-27)
 - `tests/library.rs`: listing without text, reading listed files, refusing others, cutting long ones. 324 tests, clippy, fmt, type check, UI build: pass.

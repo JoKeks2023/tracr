@@ -23,6 +23,7 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 | Chat view: Markdown | done, [T-0056](tasks/T-0056_chat-markdown/04_impl_report.md) |
 | Sessions by project with their titles, the open one next to the list | done, [T-0077](tasks/T-0077_sessions-list/04_impl_report.md) |
 | Every tool over all sessions: calls, how they ended, duration | done, [T-0081](tasks/T-0081_tools-page/04_impl_report.md) |
+| Hook runs of all sessions | done, [T-0083](tasks/T-0083_hook-runs-all-sessions/04_impl_report.md) |
 | Search inside an open conversation | done, [T-0052](tasks/T-0052_session-chat/04_impl_report.md) |
 | Trace: failed, blocked and refused calls, cumulative cost, jump to the chat | done for Claude Code, [T-0053](tasks/T-0053_tool-outcomes/04_impl_report.md) |
 | Trace: which call started which subagent | done for Claude Code, [T-0057](tasks/T-0057_session-about/04_impl_report.md) |
