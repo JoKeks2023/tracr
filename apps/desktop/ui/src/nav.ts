@@ -20,6 +20,12 @@ export function isoToday(): string {
 }
 
 /** `[from, to]` (inclusive) of the period that contains `anchor`; weeks start on Monday. */
+/** The last `days` days up to today. */
+export function rangeBack(days: number): [string, string] {
+  const today = isoToday();
+  return [fmt(addDays(parse(today), 1 - days)), today];
+}
+
 export function rangeOf(scope: Scope, anchor: string): [string, string] {
   const d = parse(anchor);
   if (scope === "day") return [anchor, anchor];

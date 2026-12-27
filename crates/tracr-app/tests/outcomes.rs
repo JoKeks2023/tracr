@@ -68,7 +68,10 @@ fn who_allowed_and_who_stopped_a_call() {
         decided("t8", Some("user-rejected"), Value::Null),
     ];
     lines.insert(0, a.prompt("09:00"));
-    lines.push(a.assistant("09:03", "msg_1", 100));
+    for n in 1..=8 {
+        let made = a.assistant("09:01", &format!("t{n}"), 100);
+        lines.insert(n, made.replace("toolu_", ""));
+    }
     write_lines(&root.join("-x").join(format!("{A}.jsonl")), &lines);
     let mut app = App::open_writer(&data, Box::new(SystemClock)).unwrap();
     app.add_root(RootKind::Provider, &root).unwrap();
@@ -100,6 +103,34 @@ fn who_allowed_and_who_stopped_a_call() {
         stopped,
         [("t6", Some("git_destructive")), ("t7", None), ("t8", None)]
     );
+
+    // The same calls by tool; the next day has none of them.
+    let day = r.range_permissions(DAY, DAY).unwrap();
+    assert_eq!((day.sessions, day.unsupported, day.unreadable), (1, 0, 0));
+    let of = |by, allowed| -> u32 {
+        let same = day
+            .decided
+            .iter()
+            .filter(|d| d.by == by && d.allowed == allowed);
+        same.map(|d| d.calls).sum()
+    };
+    assert_eq!((of(Decider::You, true), of(Decider::You, false)), (1, 1));
+    assert_eq!(
+        (of(Decider::AutoCheck, true), of(Decider::AutoCheck, false)),
+        (2, 1)
+    );
+    assert_eq!(
+        (of(Decider::Safety, false), of(Decider::Other, true)),
+        (1, 1)
+    );
+    assert!(day.decided.iter().all(|d| d.tool == "Bash"));
+    assert!(
+        day.decided
+            .iter()
+            .any(|d| d.category.as_deref() == Some("git_destructive"))
+    );
+    let next = r.range_permissions("2026-09-29", "2026-09-29").unwrap();
+    assert!(next.decided.is_empty());
 }
 
 #[test]

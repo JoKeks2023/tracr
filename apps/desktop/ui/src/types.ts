@@ -690,6 +690,22 @@ export interface HookRuns {
   unreadable: number;
 }
 export type Decider = "you" | "auto_check" | "rule" | "safety" | "hook" | "mode" | "other";
+/** The calls of one tool that ended the same way. */
+export interface Decided {
+  tool: string;
+  by: Decider;
+  allowed: boolean;
+  category: string | null;
+  calls: number;
+}
+export interface RangePermissions {
+  /** Claude Code sessions. */
+  sessions: number;
+  /** Sessions of a provider that does not record decisions. */
+  unsupported: number;
+  unreadable: number;
+  decided: Decided[];
+}
 export interface SessionOutcomes {
   session_id: string;
   supported: boolean;

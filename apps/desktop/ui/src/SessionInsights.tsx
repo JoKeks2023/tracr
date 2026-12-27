@@ -426,7 +426,7 @@ function Share({ n, of }: { n: number; of: number }) {
   return <td className="r mono">{n === 0 ? "—" : `${n} · ${share(n, of)}`}</td>;
 }
 
-const DECIDER = { you: "permYou", auto_check: "permAutoCheck", rule: "permRule", safety: "permSafety", hook: "permHook", mode: "permMode", other: "permOther" } as const;
+export const DECIDER = { you: "permYou", auto_check: "permAutoCheck", rule: "permRule", safety: "permSafety", hook: "permHook", mode: "permMode", other: "permOther" } as const;
 
 /** Who let the calls of a session through, who stopped them, and what was stopped. */
 function Permissions({ trace, outcomes }: { trace: SessionTrace; outcomes: SessionOutcomes }) {

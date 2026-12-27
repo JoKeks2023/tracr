@@ -29,6 +29,7 @@ pub mod manual;
 pub mod mcp;
 pub mod notices;
 pub mod outcomes;
+pub mod permissions;
 pub mod pricing;
 pub mod projects;
 pub mod quota;
@@ -1007,6 +1008,20 @@ impl Reader {
         let list = self.sessions(from, to)?.sessions;
         let ids: Vec<String> = list.into_iter().map(|s| s.session_id).collect();
         breakdown::breakdown(
+            &self.conn,
+            &self.derived()?,
+            &self.provider_paths()?,
+            &ids,
+            self.range_bounds(from, to)?,
+        )
+    }
+
+    /// Who allowed or stopped the calls of a range of days, by tool (T-0073).
+    /// Reads the transcripts of all its sessions, never stored.
+    pub fn range_permissions(&self, from: &str, to: &str) -> Result<permissions::RangePermissions> {
+        let list = self.sessions(from, to)?.sessions;
+        let ids: Vec<String> = list.into_iter().map(|s| s.session_id).collect();
+        permissions::permissions(
             &self.conn,
             &self.derived()?,
             &self.provider_paths()?,

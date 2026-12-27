@@ -82,7 +82,7 @@ pub struct SessionOutcomes {
 }
 
 /// Who decided, and whether the call was allowed. `None`: the record does not say.
-fn decision(record: &Value) -> Option<(Decider, bool)> {
+pub(crate) fn decision(record: &Value) -> Option<(Decider, bool)> {
     let d = &record["permissionDecision"];
     let denial = record["toolDenialKind"].as_str();
     let allowed = match d["decision"].as_str() {

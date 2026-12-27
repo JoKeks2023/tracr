@@ -550,6 +550,18 @@ async fn range_breakdown(
         .map_err(err)
 }
 
+/// Who allowed or stopped the calls of a range of days. Reads all their transcripts, so only when asked.
+#[tauri::command]
+async fn range_permissions(
+    ctx: tauri::State<'_, Ctx>,
+    from: String,
+    to: String,
+) -> Result<tracr_app::permissions::RangePermissions, String> {
+    Reader::open(&ctx.dir()?)
+        .and_then(|r| r.range_permissions(&from, &to))
+        .map_err(err)
+}
+
 /// The hook runs of a session: count, failures and duration, read on demand.
 #[tauri::command]
 async fn session_hook_runs(
@@ -1955,6 +1967,7 @@ fn main() {
             session_outcomes,
             session_breakdown,
             range_breakdown,
+            range_permissions,
             session_hook_runs,
             session_context,
             session_about,

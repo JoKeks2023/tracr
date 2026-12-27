@@ -4,6 +4,7 @@
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use anyhow::{Result, anyhow};
 use rusqlite::{Connection, OptionalExtension};
@@ -86,6 +87,30 @@ pub(crate) fn open(path: &Path) -> Result<File> {
         tracr_ingest::reader::decompress(file)?
     } else {
         file
+    })
+}
+
+/// How many transcripts are read at the same time.
+const READERS: usize = 4;
+
+/// Reads many transcripts with `read`; the results are in no fixed order.
+pub(crate) fn read_all<T: Send>(paths: &[PathBuf], read: impl Fn(&Path) -> T + Sync) -> Vec<T> {
+    let next = AtomicUsize::new(0);
+    let work = || {
+        let mut done = Vec::new();
+        while let Some(path) = paths.get(next.fetch_add(1, Ordering::Relaxed)) {
+            done.push(read(path));
+        }
+        done
+    };
+    std::thread::scope(|s| {
+        let readers: Vec<_> = (0..READERS.min(paths.len()))
+            .map(|_| s.spawn(work))
+            .collect();
+        readers
+            .into_iter()
+            .flat_map(|r| r.join().unwrap_or_default())
+            .collect()
     })
 }
 
