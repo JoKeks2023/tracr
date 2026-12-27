@@ -3,9 +3,10 @@ import { api, errorText } from "../api";
 import { tildify } from "../format";
 import { lang, locale, t } from "../i18n";
 import type { EnvFinding, EnvItem, EnvOrigin, EnvSeverity, Environment, ProjectSetup, SetupView, Status } from "../types";
+import { Secrets } from "./Secrets";
 import { Panel, Stat } from "./ui";
 
-type Pane = "check" | "skills" | "commands" | "agents" | "plugins" | "mcp" | "hooks" | "memory" | "permissions" | "repos";
+type Pane = "check" | "skills" | "commands" | "agents" | "plugins" | "mcp" | "hooks" | "memory" | "permissions" | "repos" | "secrets";
 const PANES: { id: Pane; label: Parameters<typeof t>[0] }[] = [
   { id: "check", label: "envCheck" },
   { id: "skills", label: "envSkills" },
@@ -17,6 +18,7 @@ const PANES: { id: Pane; label: Parameters<typeof t>[0] }[] = [
   { id: "memory", label: "envMemory" },
   { id: "permissions", label: "envPermissions" },
   { id: "repos", label: "envRepos" },
+  { id: "secrets", label: "secTitle" },
 ];
 
 /** Title, advice and how to read the detail, per rule. The backend sends ids and facts only. */
@@ -352,7 +354,7 @@ function Check({ env, home }: { env: Environment; home: string | null }) {
 }
 
 /** How Claude Code is set up on this machine, and what looks wrong (T-0016). Read only. */
-export function EnvironmentPage({ status, onApproved, onError }: { status: Status; onApproved: () => void; onError: (text: string) => void }) {
+export function EnvironmentPage({ status, onApproved, onOpenSession, onError }: { status: Status; onApproved: () => void; onOpenSession: (id: string, day: string) => void; onError: (text: string) => void }) {
   const [env, setEnv] = useState<Environment | null>(null);
   const [readAt, setReadAt] = useState<number | null>(null);
   const [pane, setPane] = useState<Pane>("check");
@@ -386,8 +388,9 @@ export function EnvironmentPage({ status, onApproved, onError }: { status: Statu
     if (pane === "repos" && !setup) loadSetup();
   }, [pane, setup, loadSetup]);
 
-  // Everything but the repositories comes from the Claude folder.
-  const locked = !approved && pane !== "repos";
+  // Everything but the repositories and the transcripts comes from the Claude folder.
+  const ofClaude = pane !== "repos" && pane !== "secrets";
+  const locked = !approved && ofClaude;
   const proposed = status.proposed_config_root;
 
   const counts: Record<Pane, number | null> = env
@@ -402,11 +405,12 @@ export function EnvironmentPage({ status, onApproved, onError }: { status: Statu
         memory: env.memory.length,
         permissions: env.permissions.length,
         repos: setup ? setup.projects.length : null,
+        secrets: null,
       }
-    : { check: null, skills: null, commands: null, agents: null, plugins: null, mcp: null, hooks: null, memory: null, permissions: null, repos: null };
+    : { check: null, skills: null, commands: null, agents: null, plugins: null, mcp: null, hooks: null, memory: null, permissions: null, repos: null, secrets: null };
   const q = query.trim().toLowerCase();
   const match = (...texts: (string | null | undefined)[]) => !q || texts.some((x) => (x ?? "").toLowerCase().includes(q));
-  const searchable = pane !== "check" && pane !== "permissions" && pane !== "repos";
+  const searchable = pane !== "check" && pane !== "permissions" && ofClaude;
 
   return (
     <div className="st">
@@ -419,10 +423,10 @@ export function EnvironmentPage({ status, onApproved, onError }: { status: Statu
           </button>
         ))}
       </nav>
-      <div className="st-pane" aria-busy={busy || (pane === "repos" ? !setup : approved && !env)}>
+      <div className="st-pane" aria-busy={pane !== "secrets" && (busy || (pane === "repos" ? !setup : approved && !env))}>
         <div className="ebar">
           <h2 className="st-title">{t(PANES.find((p) => p.id === pane)!.label)}</h2>
-          <button className="btn s" disabled={busy || locked} onClick={() => (approved && load(), pane === "repos" && loadSetup())}>{t("envRefresh")}</button>
+          {pane !== "secrets" && <button className="btn s" disabled={busy || locked} onClick={() => (approved && load(), pane === "repos" && loadSetup())}>{t("envRefresh")}</button>}
         </div>
         {locked && (
           <div className="vempty">
@@ -437,7 +441,7 @@ export function EnvironmentPage({ status, onApproved, onError }: { status: Statu
             )}
           </div>
         )}
-        {env && readAt && (
+        {env && readAt && pane !== "secrets" && (
           <p className="vnote">
             {t("envReadFrom", { path: env.roots.map((r) => tildify(r, home)).join(", "), time: new Intl.DateTimeFormat(locale, { timeStyle: "short" }).format(new Date(readAt)) })} {t("envSecrets")}
           </p>
@@ -524,6 +528,7 @@ export function EnvironmentPage({ status, onApproved, onError }: { status: Statu
           </ul>
         )}
         {pane === "repos" && setup && <Repos setup={setup} home={home} />}
+        {pane === "secrets" && <Secrets onOpenSession={onOpenSession} onError={onError} />}
         {env && pane === "permissions" &&
           (["allow", "ask", "deny"] as const).map((list) => {
             const rules = env.permissions.filter((p) => p.list === list);

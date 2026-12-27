@@ -856,6 +856,16 @@ async fn project_setup(ctx: tauri::State<'_, Ctx>) -> Result<tracr_app::SetupVie
         .map_err(err)
 }
 
+/// Looks for keys and tokens in the approved transcripts, when the user asks for it.
+#[tauri::command]
+async fn secret_scan(ctx: tauri::State<'_, Ctx>) -> Result<tracr_app::secrets::SecretScan, String> {
+    let dir = ctx.dir()?;
+    tauri::async_runtime::spawn_blocking(move || Reader::open(&dir).and_then(|r| r.secret_scan()))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(err)
+}
+
 #[tauri::command]
 async fn fleet_state(ctx: tauri::State<'_, Ctx>) -> Result<tracr_app::fleet::Fleet, String> {
     let dir = ctx.dir()?;
@@ -1882,6 +1892,7 @@ fn main() {
             show_terminal,
             environment,
             project_setup,
+            secret_scan,
             get_cost_alerts,
             set_cost_alerts,
             get_notice_prefs,

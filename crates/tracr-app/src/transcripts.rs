@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Result, anyhow};
 use rusqlite::{Connection, OptionalExtension};
 use tracr_core::adapter::StreamRef;
+use tracr_core::ids::SourceId;
 use tracr_store::ledger;
 
 pub(crate) struct Transcript {
@@ -43,13 +44,10 @@ pub(crate) fn of_session(
     } else {
         tracr_provider_codex::SOURCE_KIND
     };
-    let roots: Vec<PathBuf> = roots.iter().filter_map(|r| r.canonicalize().ok()).collect();
+    let roots = resolved(roots);
     let (mut transcripts, mut unreadable) = (Vec::new(), 0);
     for (source, meta) in ledger::sources_of_native_session(ledger, kind, &native)? {
-        let path = ledger::locators(ledger, &source)?
-            .into_iter()
-            .filter_map(|l| Path::new(&l.path).canonicalize().ok())
-            .find(|p| p.is_file() && roots.iter().any(|r| p.starts_with(r)));
+        let path = locate(ledger, &source, &roots)?;
         match (path, serde_json::from_str::<StreamRef>(&meta)) {
             (Some(path), Ok(stream)) => transcripts.push(Transcript { stream, path }),
             _ => unreadable += 1,
@@ -64,16 +62,37 @@ pub(crate) fn of_session(
     })
 }
 
-/// Calls `f` for every line of a transcript (decompressed if needed). Lines
-/// that are not UTF-8 are skipped.
-pub(crate) fn each_line(path: &Path, mut f: impl FnMut(&str)) -> Result<()> {
+/// The approved folders as real paths, for `locate`.
+pub(crate) fn resolved(roots: &[PathBuf]) -> Vec<PathBuf> {
+    roots.iter().filter_map(|r| r.canonicalize().ok()).collect()
+}
+
+/// Where a transcript is now; `None` if it is gone or not below `roots`.
+pub(crate) fn locate(
+    ledger: &Connection,
+    source: &SourceId,
+    roots: &[PathBuf],
+) -> Result<Option<PathBuf>> {
+    Ok(ledger::locators(ledger, source)?
+        .into_iter()
+        .filter_map(|l| Path::new(&l.path).canonicalize().ok())
+        .find(|p| p.is_file() && roots.iter().any(|r| p.starts_with(r))))
+}
+
+/// Opens a transcript, decompressed if needed.
+pub(crate) fn open(path: &Path) -> Result<File> {
     let file = File::open(path)?;
-    let file = if tracr_ingest::reader::is_compressed(path) {
+    Ok(if tracr_ingest::reader::is_compressed(path) {
         tracr_ingest::reader::decompress(file)?
     } else {
         file
-    };
-    let mut reader = BufReader::with_capacity(1 << 20, file);
+    })
+}
+
+/// Calls `f` for every line of a transcript (decompressed if needed). Lines
+/// that are not UTF-8 are skipped.
+pub(crate) fn each_line(path: &Path, mut f: impl FnMut(&str)) -> Result<()> {
+    let mut reader = BufReader::with_capacity(1 << 20, open(path)?);
     let mut line = Vec::new();
     loop {
         line.clear();

@@ -35,6 +35,7 @@ pub mod report;
 pub mod review;
 pub mod runtime;
 pub mod search;
+pub mod secrets;
 pub mod setup;
 pub mod targets;
 pub mod terminal;
@@ -997,6 +998,12 @@ impl Reader {
             &self.provider_paths()?,
             session_id,
         )
+    }
+
+    /// Looks for keys and tokens in all transcripts below the approved provider
+    /// folders. Only when the user asks for it, never stored (T-0070).
+    pub fn secret_scan(&self) -> Result<secrets::SecretScan> {
+        secrets::scan(&self.conn, &self.derived()?, &self.provider_paths()?)
     }
 
     fn provider_paths(&self) -> Result<Vec<PathBuf>> {

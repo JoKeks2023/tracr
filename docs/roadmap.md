@@ -57,7 +57,7 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 | Read the content of skills, commands, agents, memory, plans and canon | names and facts only |
 | Project level `.claude/`, plugin components, MCP sign-in state | in part |
 | Rules: 72 plus drift checks in Claudoscope, among them settings, sessions, plugins, canon | 17 rules |
-| Secret scan: whole history and live alerts. Only the rule and the place are kept, never the secret | missing |
+| Secret scan: whole history and live alerts. Only the rule and the place are kept, never the secret | history done, [T-0070](tasks/T-0070_secret-scan/04_impl_report.md); live alerts missing |
 
 ## Stage 5: change the setup
 | Item | Today |

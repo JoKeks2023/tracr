@@ -622,6 +622,28 @@ export interface SessionContext {
 export type Outcome = "failed" | "blocked" | "refused";
 
 /** Tool calls that did not go through; read on demand, never stored. */
+export type SecretRule = "anthropic" | "openai" | "github" | "gitlab" | "aws" | "google" | "slack" | "stripe" | "npm" | "private_key";
+/** Where a key was found. The key itself never reaches the window. */
+export interface SecretFinding {
+  rule: SecretRule;
+  provider: string;
+  /** Null for a session tracr has not derived. */
+  session_id: string | null;
+  label: string | null;
+  subagent: boolean;
+  /** The first record with it. */
+  at: number | null;
+  records: number;
+}
+export interface SecretScan {
+  findings: SecretFinding[];
+  /** Different keys over all findings. */
+  secrets: number;
+  files: number;
+  unreadable: number;
+  /** Transcripts that are gone or not approved any more. */
+  gone: number;
+}
 /** One part of a session's requests; `name` null: the request states none. */
 export interface CostPart {
   name: string | null;
