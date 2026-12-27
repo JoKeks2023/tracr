@@ -252,11 +252,11 @@ export function App() {
   const today = isoToday();
   const oldest = days[days.length - 1];
   const [from, to] = rangeOf(scope, anchor);
-  const showProject = (id: string | null, onDay = today) => {
+  const openSession = (id: string | null, onDay = today) => {
     setScope("week");
     setAnchor(onDay);
     setFocusSession(id);
-    setArea("projects");
+    setArea("sessions");
   };
   const shiftPeriod = (dir: -1 | 1) => {
     if (area === "worktime") {
@@ -295,7 +295,7 @@ export function App() {
   const act = useRef<(action: string) => void>(() => {});
   act.current = (action) => {
     const canEdit = status?.collector === "collecting";
-    if (action.startsWith("session:")) return showProject(action.slice("session:".length));
+    if (action.startsWith("session:")) return openSession(action.slice("session:".length));
     switch (action) {
       case "settings": return setArea("settings");
       case "area_today": return setArea("today");
@@ -404,12 +404,6 @@ export function App() {
             {bar}
           </Bar>
         )}
-        {area === "sessions" && (
-          <Bar
-            title={t("railSessions")}
-            period={{ label: periodLabel(scope, anchor), scope, onScope: setScope, canPrev: !oldest || from > oldest, canNext: to < today, onShift: shiftPeriod }}
-          />
-        )}
         {area === "limits" && (
           <Bar
             title={t("limitsTitle")}
@@ -418,7 +412,7 @@ export function App() {
         )}
 
         {isTool(area) && status && (
-          <SetupPage tool={area} onTool={setArea} status={status} onOpenSession={showProject} onError={reportError} onApproved={() => void api.status().then(setStatus)} />
+          <SetupPage tool={area} onTool={setArea} status={status} onOpenSession={openSession} onError={reportError} onApproved={() => void api.status().then(setStatus)} />
         )}
 
         {area === "settings" && status && (
@@ -476,7 +470,7 @@ export function App() {
             hasData={days.includes(today)}
             reloadKey={load}
             limits={limits}
-            onOpenSession={(id) => showProject(id)}
+            onOpenSession={(id) => openSession(id)}
             onOpenWorktime={() => (days.includes(today) && goTo(today), setArea("worktime"))}
             onOpenLimits={() => setArea("limits")}
             onOpenSettings={() => setArea("settings")}
@@ -499,7 +493,7 @@ export function App() {
           />
         )}
         {load.state === "ready" && area === "sessions" && (
-          <SessionsPage from={from} to={to} home={status?.home ?? null} reloadKey={load} onError={reportError} onChanged={(text, error) => setNotice({ text, error })} />
+          <SessionsPage from={from} to={to} scope={scope} anchor={anchor} canPrev={!oldest || from > oldest} canNext={to < today} focusSession={focusSession} onScope={(sc) => (setScope(sc), setFocusSession(null))} onShift={shiftPeriod} home={status?.home ?? null} reloadKey={load} onError={reportError} onChanged={(text, error) => setNotice({ text, error })} />
         )}
         {load.state === "ready" && area === "limits" && (
           <LimitsPage from={from} to={to} limits={limits} reloadKey={load} onTap={tapNow} onError={reportError} />

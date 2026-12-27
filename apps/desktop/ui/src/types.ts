@@ -387,6 +387,14 @@ export interface SessionQuery {
   min_cost_nano?: number | null;
 }
 
+/** What a session is called; read from its transcript, not stored. */
+export interface SessionTitle {
+  session_id: string;
+  title: string | null;
+  worktree_branch: string | null;
+  pull_requests: number[];
+}
+
 export interface SessionSearch {
   list: SessionList;
   /** Sessions in the period before filtering. */

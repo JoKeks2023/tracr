@@ -51,6 +51,14 @@ fn a_session_says_what_it_is_about_and_nothing_of_it_is_stored() {
     let r = Reader::open(&data).unwrap();
     let id = r.day_agents(DAY).unwrap().sessions[0].session_id.clone();
 
+    let titles = r.session_titles(DAY, DAY).unwrap();
+    assert_eq!(titles.len(), 1);
+    assert_eq!(
+        (titles[0].session_id.as_str(), titles[0].title.as_deref()),
+        (id.as_str(), Some("QUAGGA title"))
+    );
+    assert_eq!(titles[0].pull_requests, [7]);
+
     let s = r.session_about(&id).unwrap();
     assert_eq!(
         (s.title.as_deref(), s.title_by_you),

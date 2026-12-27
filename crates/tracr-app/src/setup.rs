@@ -9,8 +9,8 @@
 //! `CLAUDE.md`/`AGENTS.md` only reference statements (`@path` imports, the
 //! path targets they name); inside `.mcp.json` only server names; inside the
 //! canon only the number of records and how many are canon. No other text
-//! is extracted: canon titles and instruction content would need the
-//! separate privacy review setup §3 asks for.
+//! is extracted here. The window reads the texts themselves through
+//! `library` when the user opens one, and nothing keeps them (T-0076).
 
 use std::collections::BTreeSet;
 use std::fs;

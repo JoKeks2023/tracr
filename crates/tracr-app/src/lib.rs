@@ -992,6 +992,13 @@ impl Reader {
         )
     }
 
+    /// What the sessions of a range of days are called, read on demand, never stored (T-0077).
+    pub fn session_titles(&self, from: &str, to: &str) -> Result<Vec<about::SessionTitle>> {
+        let list = self.sessions(from, to)?.sessions;
+        let ids: Vec<String> = list.into_iter().map(|s| s.session_id).collect();
+        about::titles(&self.conn, &self.derived()?, &self.provider_paths()?, &ids)
+    }
+
     /// The cost of a session by effort, skill, MCP server and subagent type,
     /// read on demand, never stored (T-0068).
     pub fn session_breakdown(&self, session_id: &str) -> Result<breakdown::Breakdown> {

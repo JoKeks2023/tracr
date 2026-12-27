@@ -924,6 +924,22 @@ async fn project_setup(ctx: tauri::State<'_, Ctx>) -> Result<tracr_app::SetupVie
         .map_err(err)
 }
 
+/// What the sessions of a range are called, from their transcripts.
+#[tauri::command]
+async fn session_titles(
+    ctx: tauri::State<'_, Ctx>,
+    from: String,
+    to: String,
+) -> Result<Vec<tracr_app::about::SessionTitle>, String> {
+    let dir = ctx.dir()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        Reader::open(&dir).and_then(|r| r.session_titles(&from, &to))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(err)
+}
+
 /// Skills, commands, agents, memory, plans and canon of the approved folders: names, no text.
 #[tauri::command]
 async fn library(ctx: tauri::State<'_, Ctx>) -> Result<tracr_app::library::Library, String> {
@@ -2047,6 +2063,7 @@ fn main() {
             show_terminal,
             environment,
             project_setup,
+            session_titles,
             library,
             document,
             open_document,

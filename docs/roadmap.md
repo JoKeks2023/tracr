@@ -21,6 +21,7 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 | Chat view: conversation, tool calls and results, cost per answer | done (Codex without cost per answer), [T-0052](tasks/T-0052_session-chat/04_impl_report.md) |
 | Chat view: focus mode | done, [T-0055](tasks/T-0055_chat-focus/04_impl_report.md) |
 | Chat view: Markdown | done, [T-0056](tasks/T-0056_chat-markdown/04_impl_report.md) |
+| Sessions by project with their titles, the open one next to the list | done, [T-0077](tasks/T-0077_sessions-list/04_impl_report.md) |
 | Search inside an open conversation | done, [T-0052](tasks/T-0052_session-chat/04_impl_report.md) |
 | Trace: failed, blocked and refused calls, cumulative cost, jump to the chat | done for Claude Code, [T-0053](tasks/T-0053_tool-outcomes/04_impl_report.md) |
 | Trace: which call started which subagent | done for Claude Code, [T-0057](tasks/T-0057_session-about/04_impl_report.md) |
@@ -54,8 +55,8 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 ## Stage 4: check the setup
 | Item | Today |
 |---|---|
-| Read the content of skills, commands, agents, memory, plans and canon | names and facts only |
-| Project level `.claude/`, plugin components, MCP sign-in state | in part |
+| One place per tool, and the content of skills, commands, agents, memory, plans and canon | done, [T-0076](tasks/T-0076_tool-rail/04_impl_report.md) |
+| Project level `.claude/`, plugin components, MCP sign-in state | done except the sign-in state, [T-0076](tasks/T-0076_tool-rail/04_impl_report.md) |
 | Rules: 72 plus drift checks in Claudoscope, among them settings, sessions, plugins, canon | 17 rules |
 | Secret scan: whole history and live alerts. Only the rule and the place are kept, never the secret | done, [T-0070](tasks/T-0070_secret-scan/04_impl_report.md), [T-0074](tasks/T-0074_key-notice/04_impl_report.md) |
 

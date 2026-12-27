@@ -423,3 +423,17 @@
 .v2 .canon.old { opacity: 0.7; }
 .v2 .canon-meta { flex: none; display: inline-flex; gap: 8px; align-items: baseline; }
 .v2 .pj-item { padding-block: 7px; gap: 2px; }
+
+/* Sessions next to the open one (T-0077) */
+.v2 .sx-group { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; margin-top: 6px; padding: 6px 12px; border: 0; background: none; color: var(--tx-2); font: 600 12px -apple-system, system-ui, sans-serif; text-align: left; cursor: pointer; border-radius: 6px; }
+.v2 .sx-group:hover { background: var(--hover); }
+.v2 .sx-group span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2 .sx-group::before { content: "›"; width: 8px; color: var(--mute); }
+.v2 .sx-group[aria-expanded="true"]::before { transform: rotate(90deg); }
+.v2 .sx-group .ecount { font-style: normal; font-weight: 400; color: var(--mute); }
+.v2 .pj-item .chip { overflow: hidden; text-overflow: ellipsis; max-width: 11rem; }
+.v2 .sx-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.v2 .sx-filters .sfilter { min-width: 0; }
+.v2 .sx-filters .ssel { width: 100%; max-width: none; }
+.v2 .sx-filters > p, .v2 .sx-filters > .btn { grid-column: 1 / -1; margin: 0; }
+.v2 .sx-detail > .body { padding-top: 38px; }
