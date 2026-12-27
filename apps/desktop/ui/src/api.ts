@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 export type RootKind = "provider" | "repository" | "config";
 import type { BindingConfig, BindingOp, ProjectOp, ProjectsView, SessionQuery, SessionSearch, SetupView } from "./types";
-import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, ChatPage, ChatQuery, FilesOnDisk, SessionAbout, SessionContext, SessionFiles, SessionOutcomes, SessionTrace, Limits, ProjectOverview, QuotaPrefs, HookRuns, HooksView, AutostartView, Jump, Environment, Analytics, Breakdown, CostAlertPrefs, McpView, NoticePrefs, Fleet, Status, TargetOption, TargetOverview } from "./types";
+import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, ChatPage, ChatQuery, FilesOnDisk, SessionAbout, SessionContext, SessionFiles, SessionOutcomes, SessionTrace, Limits, ProjectOverview, QuotaPrefs, HookRuns, HooksView, AutostartView, Jump, Environment, Analytics, Breakdown, CostAlertPrefs, McpView, NoticePrefs, SecretScan, Fleet, Status, TargetOption, TargetOverview } from "./types";
 
 // The only way the window reaches tracr: its own commands (AD-12).
 export const api = {
@@ -76,6 +76,8 @@ export const api = {
   bindings: () => invoke<BindingConfig>("bindings"),
   bindingOp: (op: BindingOp) => invoke<string>("binding_op", { op }),
   searchSessions: (query: SessionQuery) => invoke<SessionSearch>("search_sessions", { query }),
+  /** Looks for known keys in all approved transcripts; can take a while. */
+  secretScan: () => invoke<SecretScan>("secret_scan"),
   projectSetup: () => invoke<SetupView>("project_setup"),
   /** Stops reading a root; what was imported stays in the ledger. */
   removeRoot: (kind: RootKind, path: string) => invoke<void>("remove_root", { kind, path }),
