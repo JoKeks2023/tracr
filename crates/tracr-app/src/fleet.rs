@@ -18,6 +18,7 @@ use serde_json::Value;
 
 use crate::day::AUTOMATED_MODELS;
 use crate::hooks::{LiveSession, LiveState};
+use crate::latest::Latest;
 use crate::pricing::bundled;
 use crate::terminal::{self, Jump, Processes, TerminalApp};
 
@@ -245,6 +246,8 @@ pub struct Fleet {
     pub registry_available: bool,
     pub entries: Vec<RegistryEntry>,
     pub stats: Vec<SessionStat>,
+    /// What the running sessions do, where their transcript can be read.
+    pub latest: Vec<Latest>,
 }
 
 pub fn fleet(
@@ -260,5 +263,6 @@ pub fn fleet(
         registry_available: available,
         entries: registry(config_roots),
         stats: stats(conn, now, show_automated)?,
+        latest: Vec::new(),
     })
 }

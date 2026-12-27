@@ -3,7 +3,7 @@ import { api, errorText } from "../api";
 import { agentHint, agentSum, agentTime, ago, mergeCost, sessionsN, subagentsN, compact, dayLabel, duration, estimate, hhmm, intervals, modelName, providerName, sessionTokens, spanLabel } from "../format";
 import { t } from "../i18n";
 import { shiftAnchor } from "../nav";
-import type { DayAgents, Fleet, AutostartView, HooksView, Limits, LiveSession, RegistryEntry, SessionDay, SessionList, SessionStat } from "../types";
+import type { DayAgents, Fleet, AutostartView, HooksView, Latest, Limits, LiveSession, RegistryEntry, SessionDay, SessionList, SessionStat } from "../types";
 import { useQuotaPrefs } from "./quota";
 import { Panel, QuotaBar, QuotaRings, QuotaViewSwitch, Stat, clockLabel, windowName } from "./ui";
 
@@ -72,6 +72,30 @@ function spanText(ms: number): string {
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`;
 }
 
+/** How long something has lasted: a state, a call. */
+function lasting(ms: number): string {
+  return ms < 60_000 ? t("underMinute") : spanText(ms);
+}
+
+/** `mcp__server__tool` as a person would write it. */
+function toolName(name: string): string {
+  const m = /^mcp__(.+?)__(.+)$/.exec(name);
+  return m ? `${m[1]} · ${m[2]}` : name;
+}
+
+/** What the session is doing and since when. The hooks say it best, then Claude's registry; else when it last did something. */
+function stateText(live: LiveSession | undefined, reg: RegistryEntry | undefined, last: number | null, now: number): string {
+  const [state, since] = live ? [live.state, live.since] : reg?.alive ? [reg.status, reg.status_since] : [null, null];
+  if (since !== null) {
+    const time = lasting(now - since);
+    if (state === "waiting") return t("liveWaiting", { time });
+    if (state === "your_turn") return t("liveYourTurn", { time });
+    if (state === "working" || state === "busy") return t("liveWorking", { time });
+    if (state === "started" || state === "idle") return t("liveReady", { time });
+  }
+  return last ? ago(last, now) : "";
+}
+
 function SessionCard({
   s,
   view,
@@ -79,6 +103,7 @@ function SessionCard({
   live,
   stat,
   reg,
+  latest,
   waiting,
   fleetAt,
   onOpen,
@@ -90,6 +115,7 @@ function SessionCard({
   live?: LiveSession;
   stat?: SessionStat;
   reg?: RegistryEntry;
+  latest?: Latest;
   waiting?: boolean;
   /** When the fleet figures were read: the cache life is counted from then. */
   fleetAt: number;
@@ -105,6 +131,7 @@ function SessionCard({
   const [copied, setCopied] = useState(false);
   const ttl = stat ? fleetAt + stat.cache_ttl_left_ms - now : null;
   const cacheLeft = ttl === null ? null : Math.round(ttl / 1000) * 1000;
+  const tool = reg?.alive ? latest?.last_tool : null;
   const resumable = !!reg?.cwd && !reg?.alive;
   const [jumping, setJumping] = useState(false);
   const toTerminal = (e: React.MouseEvent) => {
@@ -128,10 +155,16 @@ function SessionCard({
     <div className="card" role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === "Enter" && onOpen()}>
       <div className="t1">
         <b>{s.label ?? t("noWorkingDir")}</b>
-        <span className="mono vnote">{live?.state === "waiting" ? t("liveWaiting", { time: spanText(now - live.since) }) : live?.state === "your_turn" ? t("liveYourTurn", { time: spanText(now - live.since) }) : last ? ago(last, now) : ""}</span>
+        <span className="mono vnote">{stateText(live, reg, last, now)}</span>
       </div>
       {reg?.name && <div className="vnote cardname">{reg.name}</div>}
+      {tool && (
+        <div className="vnote cardname" title={tool.open ? t("toolOpenHint") : undefined}>
+          {tool.open ? t("toolOpen", { name: toolName(tool.name), time: lasting(now - tool.at) }) : t("toolLast", { name: toolName(tool.name), time: ago(tool.at, now) })}
+        </div>
+      )}
       <div className="chips">
+        {latest?.bypass && reg?.alive && <span className="chip hot" title={t("bypassHint")}>{t("bypassMark")}</span>}
         {s.git_branch && <span className="chip mono">{s.git_branch}</span>}
         <span className="chip">{providerName(s.provider)}</span>
         {models.slice(0, 2).map((m) => (
@@ -319,6 +352,7 @@ export function Home({
   const regBy = new Map<string, RegistryEntry>((fleet?.entries ?? []).map((e) => [e.native_session_id, e]));
   const regOf = (s: SessionDay) => regBy.get(s.native_session_id);
   const statBy = new Map<string, SessionStat>((fleet?.stats ?? []).map((x) => [x.native_session_id, x]));
+  const latestBy = new Map<string, Latest>((fleet?.latest ?? []).map((x) => [x.native_session_id, x]));
   const registry = !!fleet?.registry_available;
   const waiting = sum.sessions.filter((s) => ["waiting", "your_turn"].includes(liveOf(s)?.state ?? ""));
   // Working: the hook says so, else Claude's registry says busy, else (no information) recent evidence.
@@ -385,24 +419,24 @@ export function Home({
         {hooks?.installed && (
           <section className="col" aria-label={t("colWaiting")}>
             <h2><i className="sdot" style={{ background: "var(--bad)" }} />{t("colWaiting")} <em>{waiting.length}</em></h2>
-            {waiting.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} live={liveOf(s)} stat={statBy.get(s.native_session_id)} reg={regOf(s)} waiting onOpen={() => onOpenSession(s.session_id)} onError={onError} />)}
+            {waiting.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} live={liveOf(s)} stat={statBy.get(s.native_session_id)} reg={regOf(s)} latest={latestBy.get(s.native_session_id)} waiting onOpen={() => onOpenSession(s.session_id)} onError={onError} />)}
             {waiting.length === 0 && <p className="vnote">{t("needNone")}</p>}
           </section>
         )}
         <section className="col" aria-label={t("colActive")}>
           <h2><i className="sdot collecting" />{registry || hooks?.installed ? t("colRunning") : t("colActive")} <em>{active.length}</em></h2>
-          {active.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} live={liveOf(s)} stat={statBy.get(s.native_session_id)} reg={regOf(s)} onOpen={() => onOpenSession(s.session_id)} onError={onError} />)}
+          {active.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} live={liveOf(s)} stat={statBy.get(s.native_session_id)} reg={regOf(s)} latest={latestBy.get(s.native_session_id)} onOpen={() => onOpenSession(s.session_id)} onError={onError} />)}
           {active.length === 0 && <p className="vnote">{t("boardNone")}</p>}
         </section>
         {registry && (
           <section className="col" aria-label={t("colReady")}>
             <h2><i className="sdot" style={{ background: "var(--info)" }} />{t("colReady")} <em>{ready.length}</em></h2>
-            {ready.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} live={liveOf(s)} stat={statBy.get(s.native_session_id)} reg={regOf(s)} onOpen={() => onOpenSession(s.session_id)} onError={onError} />)}
+            {ready.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} live={liveOf(s)} stat={statBy.get(s.native_session_id)} reg={regOf(s)} latest={latestBy.get(s.native_session_id)} onOpen={() => onOpenSession(s.session_id)} onError={onError} />)}
           </section>
         )}
         <section className="col" aria-label={t("colEarlier")}>
           <h2><i className="sdot" />{t("colEarlier")} <em>{sum.sessions.length - active.length - waiting.length - ready.length}</em></h2>
-          {earlier.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} stat={statBy.get(s.native_session_id)} reg={regOf(s)} onOpen={() => onOpenSession(s.session_id)} onError={onError} />)}
+          {earlier.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} stat={statBy.get(s.native_session_id)} reg={regOf(s)} latest={latestBy.get(s.native_session_id)} onOpen={() => onOpenSession(s.session_id)} onError={onError} />)}
         </section>
       </div>
 
