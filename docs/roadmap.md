@@ -36,7 +36,8 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 | Wait timer, time in state, last tool call and "bypass" mark on the cards | done for Claude Code, [T-0062](tasks/T-0062_card-state/04_impl_report.md) |
 | Budget per agent, 24-hour activity | done with one limit for all sessions, [T-0064](tasks/T-0064_session-budget/04_impl_report.md) |
 | Mute a project, quiet hours, sound | done, [T-0063](tasks/T-0063_quiet-notices/04_impl_report.md) |
-| Background jobs and task lists | missing |
+| Background jobs | done for Claude Code, [T-0065](tasks/T-0065_background-jobs/04_impl_report.md) |
+| Task lists | missing; no example to build against yet |
 | Read-only MCP server, off by default: ask Claude about time, sessions and cost | missing |
 
 ## Stage 3: understand usage

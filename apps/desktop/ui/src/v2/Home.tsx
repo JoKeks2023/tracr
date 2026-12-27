@@ -112,6 +112,26 @@ function DayBars({ hours }: { hours: number[] }) {
   );
 }
 
+const JOBS_SHOWN = 3;
+
+/** What a session has running in the background, the longest-running first. */
+function Jobs({ jobs, now }: { jobs: Latest["jobs"]; now: number }) {
+  return (
+    <ul className="cardjobs" aria-label={t("jobsTitle")} title={t("jobsTitle")}>
+      {jobs.slice(0, JOBS_SHOWN).map((j) => {
+        const kind = t(j.kind === "agent" ? "jobAgent" : "jobCommand");
+        return (
+          <li key={j.id}>
+            <span className="what" title={j.description ?? undefined}>{j.description ? `${kind}: ${j.description}` : kind}</span>
+            <span className="mono">{lasting(now - j.started_at)}</span>
+          </li>
+        );
+      })}
+      {jobs.length > JOBS_SHOWN && <li>{t("jobsMore", { n: jobs.length - JOBS_SHOWN })}</li>}
+    </ul>
+  );
+}
+
 function SessionCard({
   s,
   view,
@@ -207,6 +227,7 @@ function SessionCard({
         {stat?.cost_last_hour_nano ? <span className="mono vnote" title={t("costPerHour")}>${(stat.cost_last_hour_nano / 1e9).toFixed(2)}/h</span> : null}
         <span className="mono">{s.cost.amount_nano === null ? "—" : estimate(s.cost, view.cost.pricing.currency)}</span>
       </div>
+      {reg?.alive && latest && latest.jobs.length > 0 && <Jobs jobs={latest.jobs} now={now} />}
       {reg?.alive && stat && (
         <div className="cardday">
           <DayBars hours={stat.activity} />

@@ -4100,6 +4100,7 @@ dependencies = [
  "anyhow",
  "blake3",
  "jiff",
+ "memchr",
  "notify",
  "rusqlite",
  "ruzstd",

@@ -872,6 +872,8 @@ export interface Latest {
   /** It runs without asking (bypassPermissions); null when the end of the transcript does not say. */
   bypass: boolean | null;
   last_tool: { name: string; at: number; open: boolean } | null;
+  /** Commands and subagents still running in the background, oldest first. */
+  jobs: { id: string; kind: "command" | "agent"; description: string | null; started_at: number }[];
 }
 
 /** Where an environment item comes from: your own Claude folder or a plugin. */
