@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
-use tracr_app::outcomes::Outcome;
+use tracr_app::outcomes::{Decider, Outcome};
 use tracr_app::{App, Reader, RootKind, SystemClock};
 use tracr_testkit::claude::ClaudeSession;
 use tracr_testkit::write_lines;
@@ -24,6 +24,82 @@ fn result(
         v["toolDenialKind"] = json!(d);
     }
     v.to_string()
+}
+
+#[test]
+fn who_allowed_and_who_stopped_a_call() {
+    let dir = TempDir::new().unwrap();
+    let (data, root) = (dir.path().join("data"), dir.path().join("projects"));
+    let mut a = ClaudeSession::new(A);
+    let mut decided = |call: &str, denial: Option<&str>, d: Value| {
+        let mut v: Value =
+            serde_json::from_str(&result(&mut a, call, denial.is_some(), "x", denial)).unwrap();
+        if !d.is_null() {
+            v["permissionDecision"] = d;
+        }
+        v.to_string()
+    };
+    let auto = json!({"decision": "accept", "source": "config", "reasonType": "classifier"});
+    let mut lines = vec![
+        decided("t1", None, auto.clone()),
+        decided("t1", None, auto.clone()), // copied by a resume: once
+        decided("t2", None, auto),
+        decided(
+            "t3",
+            None,
+            json!({"decision": "accept", "source": "user_temporary"}),
+        ),
+        decided(
+            "t4",
+            None,
+            json!({"decision": "accept", "source": "config"}),
+        ),
+        decided("t5", None, Value::Null), // not stated
+        decided(
+            "t6",
+            Some("automode-blocked"),
+            json!({"decision": "reject", "source": "config", "reasonType": "classifier", "classifierCategory": "git_destructive"}),
+        ),
+        decided(
+            "t7",
+            Some("permission-rule"),
+            json!({"decision": "reject", "source": "config", "reasonType": "safetyCheck"}),
+        ),
+        decided("t8", Some("user-rejected"), Value::Null),
+    ];
+    lines.insert(0, a.prompt("09:00"));
+    lines.push(a.assistant("09:03", "msg_1", 100));
+    write_lines(&root.join("-x").join(format!("{A}.jsonl")), &lines);
+    let mut app = App::open_writer(&data, Box::new(SystemClock)).unwrap();
+    app.add_root(RootKind::Provider, &root).unwrap();
+    app.import(&mut |_, _| {}).unwrap();
+    app.rebuild().unwrap();
+    let r = Reader::open(&data).unwrap();
+    let id = r.day_agents(DAY).unwrap().sessions[0].session_id.clone();
+    let o = r.session_outcomes(&id).unwrap();
+    let counts: Vec<_> = o
+        .decisions
+        .iter()
+        .map(|d| (d.by, d.allowed, d.stopped))
+        .collect();
+    assert_eq!(
+        counts,
+        [
+            (Decider::You, 1, 1),
+            (Decider::AutoCheck, 2, 1),
+            (Decider::Safety, 0, 1),
+            (Decider::Other, 1, 0),
+        ]
+    );
+    let stopped: Vec<_> = o
+        .stopped
+        .iter()
+        .map(|s| (s.call.as_str(), s.category.as_deref()))
+        .collect();
+    assert_eq!(
+        stopped,
+        [("t6", Some("git_destructive")), ("t7", None), ("t8", None)]
+    );
 }
 
 #[test]

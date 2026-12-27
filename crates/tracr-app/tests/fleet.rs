@@ -118,8 +118,25 @@ fn stats_give_spend_of_the_last_hour_the_last_request_and_the_cache_life() {
         "5 minutes from 09:20, seen at 09:22"
     );
     assert!(s.cost_last_hour_nano.is_some());
+    assert_eq!(
+        s.cost_day_nano, s.cost_last_hour_nano,
+        "all of it in this hour"
+    );
+    assert_eq!(s.activity.len(), 24);
+    let requests: u32 = s.activity.iter().sum();
+    assert!(
+        requests > 0 && s.activity[23] == requests,
+        "newest hour last"
+    );
+    assert_eq!(f.session_budget, None, "the cost alert is off by default");
+    let mut alerts = tracr_app::costwatch::load(&data);
+    (alerts.enabled, alerts.session) = (true, 10);
+    tracr_app::costwatch::save(&data, &alerts).unwrap();
+    assert_eq!(r.fleet(at("09:22")).unwrap().session_budget, Some(10));
     // Later the cache has expired and, after an hour, nothing is spent.
     let later = r.fleet(at("10:30")).unwrap();
+    assert_eq!(later.stats[0].cost_day_nano, s.cost_day_nano);
+    assert_eq!(later.stats[0].activity[22], requests, "one hour ago");
     assert_eq!(later.stats.len(), 1, "still within the last 24 hours");
     assert!(
         later.stats[0].cache_ttl_left_ms < 0,

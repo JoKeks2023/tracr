@@ -96,6 +96,42 @@ function stateText(live: LiveSession | undefined, reg: RegistryEntry | undefined
   return last ? ago(last, now) : "";
 }
 
+/** Requests per hour of the last 24, oldest first. */
+function DayBars({ hours }: { hours: number[] }) {
+  const max = Math.max(...hours);
+  const label = t("activityDay", { n: hours.reduce((a, b) => a + b, 0) });
+  return (
+    <svg className="daybars" viewBox="0 0 96 16" preserveAspectRatio="none" role="img" aria-label={label}>
+      <title>{label}</title>
+      {hours.map((n, i) => {
+        // An hour with any activity stays visible next to a busy one.
+        const h = n === 0 ? 1 : Math.max(3, (n / max) * 16);
+        return <rect key={i} className={n === 0 ? "none" : ""} x={i * 4} y={16 - h} width={3} height={h} />;
+      })}
+    </svg>
+  );
+}
+
+const JOBS_SHOWN = 3;
+
+/** What a session has running in the background, the longest-running first. */
+function Jobs({ jobs, now }: { jobs: Latest["jobs"]; now: number }) {
+  return (
+    <ul className="cardjobs" aria-label={t("jobsTitle")} title={t("jobsTitle")}>
+      {jobs.slice(0, JOBS_SHOWN).map((j) => {
+        const kind = t(j.kind === "agent" ? "jobAgent" : "jobCommand");
+        return (
+          <li key={j.id}>
+            <span className="what" title={j.description ?? undefined}>{j.description ? `${kind}: ${j.description}` : kind}</span>
+            <span className="mono">{lasting(now - j.started_at)}</span>
+          </li>
+        );
+      })}
+      {jobs.length > JOBS_SHOWN && <li>{t("jobsMore", { n: jobs.length - JOBS_SHOWN })}</li>}
+    </ul>
+  );
+}
+
 function SessionCard({
   s,
   view,
@@ -104,6 +140,7 @@ function SessionCard({
   stat,
   reg,
   latest,
+  budget,
   waiting,
   fleetAt,
   onOpen,
@@ -116,6 +153,8 @@ function SessionCard({
   stat?: SessionStat;
   reg?: RegistryEntry;
   latest?: Latest;
+  /** What a session may cost in 24 hours; null without a limit. */
+  budget: number | null;
   waiting?: boolean;
   /** When the fleet figures were read: the cache life is counted from then. */
   fleetAt: number;
@@ -132,6 +171,7 @@ function SessionCard({
   const ttl = stat ? fleetAt + stat.cache_ttl_left_ms - now : null;
   const cacheLeft = ttl === null ? null : Math.round(ttl / 1000) * 1000;
   const tool = reg?.alive ? latest?.last_tool : null;
+  const spent = budget && stat?.cost_day_nano ? stat.cost_day_nano / 1e9 / budget : 0;
   const resumable = !!reg?.cwd && !reg?.alive;
   const [jumping, setJumping] = useState(false);
   const toTerminal = (e: React.MouseEvent) => {
@@ -187,6 +227,18 @@ function SessionCard({
         {stat?.cost_last_hour_nano ? <span className="mono vnote" title={t("costPerHour")}>${(stat.cost_last_hour_nano / 1e9).toFixed(2)}/h</span> : null}
         <span className="mono">{s.cost.amount_nano === null ? "—" : estimate(s.cost, view.cost.pricing.currency)}</span>
       </div>
+      {reg?.alive && latest && latest.jobs.length > 0 && <Jobs jobs={latest.jobs} now={now} />}
+      {reg?.alive && stat && (
+        <div className="cardday">
+          <DayBars hours={stat.activity} />
+          {budget !== null && stat.cost_day_nano !== null && (
+            <span className="cardbudget" title={t("budgetHint")}>
+              <span className={`bbar ${spent >= 1 ? "bad" : spent >= 0.8 ? "warn" : ""}`}><i style={{ width: `${Math.min(100, spent * 100).toFixed(1)}%` }} /></span>
+              <span className="mono">{t("budgetOf", { x: `$${(stat.cost_day_nano / 1e9).toFixed(2)}`, limit: budget })}</span>
+            </span>
+          )}
+        </div>
+      )}
       {reg?.alive && reg.terminal && (
         <div className="card-actions">
           {/* Enter on the button must not open the card as well. */}
@@ -419,24 +471,24 @@ export function Home({
         {hooks?.installed && (
           <section className="col" aria-label={t("colWaiting")}>
             <h2><i className="sdot" style={{ background: "var(--bad)" }} />{t("colWaiting")} <em>{waiting.length}</em></h2>
-            {waiting.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} live={liveOf(s)} stat={statBy.get(s.native_session_id)} reg={regOf(s)} latest={latestBy.get(s.native_session_id)} waiting onOpen={() => onOpenSession(s.session_id)} onError={onError} />)}
+            {waiting.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} live={liveOf(s)} stat={statBy.get(s.native_session_id)} reg={regOf(s)} latest={latestBy.get(s.native_session_id)} budget={fleet?.session_budget ?? null} waiting onOpen={() => onOpenSession(s.session_id)} onError={onError} />)}
             {waiting.length === 0 && <p className="vnote">{t("needNone")}</p>}
           </section>
         )}
         <section className="col" aria-label={t("colActive")}>
           <h2><i className="sdot collecting" />{registry || hooks?.installed ? t("colRunning") : t("colActive")} <em>{active.length}</em></h2>
-          {active.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} live={liveOf(s)} stat={statBy.get(s.native_session_id)} reg={regOf(s)} latest={latestBy.get(s.native_session_id)} onOpen={() => onOpenSession(s.session_id)} onError={onError} />)}
+          {active.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} live={liveOf(s)} stat={statBy.get(s.native_session_id)} reg={regOf(s)} latest={latestBy.get(s.native_session_id)} budget={fleet?.session_budget ?? null} onOpen={() => onOpenSession(s.session_id)} onError={onError} />)}
           {active.length === 0 && <p className="vnote">{t("boardNone")}</p>}
         </section>
         {registry && (
           <section className="col" aria-label={t("colReady")}>
             <h2><i className="sdot" style={{ background: "var(--info)" }} />{t("colReady")} <em>{ready.length}</em></h2>
-            {ready.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} live={liveOf(s)} stat={statBy.get(s.native_session_id)} reg={regOf(s)} latest={latestBy.get(s.native_session_id)} onOpen={() => onOpenSession(s.session_id)} onError={onError} />)}
+            {ready.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} live={liveOf(s)} stat={statBy.get(s.native_session_id)} reg={regOf(s)} latest={latestBy.get(s.native_session_id)} budget={fleet?.session_budget ?? null} onOpen={() => onOpenSession(s.session_id)} onError={onError} />)}
           </section>
         )}
         <section className="col" aria-label={t("colEarlier")}>
           <h2><i className="sdot" />{t("colEarlier")} <em>{sum.sessions.length - active.length - waiting.length - ready.length}</em></h2>
-          {earlier.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} stat={statBy.get(s.native_session_id)} reg={regOf(s)} latest={latestBy.get(s.native_session_id)} onOpen={() => onOpenSession(s.session_id)} onError={onError} />)}
+          {earlier.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} stat={statBy.get(s.native_session_id)} reg={regOf(s)} latest={latestBy.get(s.native_session_id)} budget={fleet?.session_budget ?? null} onOpen={() => onOpenSession(s.session_id)} onError={onError} />)}
         </section>
       </div>
 

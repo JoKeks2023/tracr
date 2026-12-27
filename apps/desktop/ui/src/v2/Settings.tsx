@@ -4,7 +4,7 @@ import { tildify } from "../format";
 import { locale, t } from "../i18n";
 import { RootsPicker } from "../RootsPicker";
 import { targetName } from "../SessionSheet";
-import type { AutostartView, BindingConfig, BindingOp, BindingSubject, CostAlertPrefs, HooksView, JumpShortcut, Limits, ProjectOp, ProjectsView, Status, TargetOption } from "../types";
+import type { AutostartView, BindingConfig, BindingOp, BindingSubject, CostAlertPrefs, HooksView, JumpShortcut, Limits, McpView, NoticePrefs, ProjectOp, ProjectsView, Status, TargetOption } from "../types";
 import { useQuotaPrefs } from "./quota";
 import { Panel } from "./ui";
 
@@ -345,6 +345,97 @@ function CostAlerts({ onChanged }: { onChanged: (text: string, error?: boolean) 
   );
 }
 
+/** Whether Claude may ask tracr over MCP, and how Claude Code gets to know tracr. */
+function ClaudeAsks({ onChanged }: { onChanged: (text: string, error?: boolean) => void }) {
+  const [v, setV] = useState<McpView | null>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    void api.mcpState().then(setV).catch((e) => onChanged(errorText(e), true));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!v) return null;
+  // Shown only once it is saved: this switch decides what leaves the Mac.
+  const set = (enabled: boolean) => void api.mcpSet(enabled).then(() => setV({ ...v, enabled })).catch((e) => onChanged(errorText(e), true));
+  const copy = () =>
+    void navigator.clipboard?.writeText(v.register ?? "").then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    });
+  return (
+    <Panel title={t("mcpTitle")}>
+      <Row label={t("mcpAllow")} note={t("mcpNote")}>
+        <div className="seg" role="group" aria-label={t("mcpAllow")}>
+          <button aria-pressed={v.enabled} onClick={() => set(true)}>{t("on")}</button>
+          <button aria-pressed={!v.enabled} onClick={() => set(false)}>{t("off")}</button>
+        </div>
+      </Row>
+      {v.enabled && (
+        <Row label={t("mcpRegister")} note={v.register ? t("mcpRegisterNote") : t("mcpNoTool")}>
+          <button className="btn s" disabled={!v.register} title={v.register ?? undefined} onClick={copy}>{copied ? t("copied") : t("mcpCopy")}</button>
+        </Row>
+      )}
+    </Panel>
+  );
+}
+
+const HOURS = Array.from({ length: 24 }, (_, h) => h);
+
+/** When tracr keeps quiet: sound, quiet hours, muted projects. */
+function Quiet({ onChanged }: { onChanged: (text: string, error?: boolean) => void }) {
+  const [p, setP] = useState<NoticePrefs | null>(null);
+  useEffect(() => {
+    void api.getNoticePrefs().then(setP).catch((e) => onChanged(errorText(e), true));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!p) return null;
+  const set = (patch: Partial<NoticePrefs>) => {
+    const next = { ...p, ...patch };
+    setP(next);
+    void api.setNoticePrefs(next).catch((e) => (setP(p), onChanged(errorText(e), true)));
+  };
+  const toggle = (label: string, key: "sound" | "quiet", note?: string) => (
+    <Row label={label} note={note}>
+      <div className="seg" role="group" aria-label={label}>
+        <button aria-pressed={p[key]} onClick={() => set({ [key]: true })}>{t("on")}</button>
+        <button aria-pressed={!p[key]} onClick={() => set({ [key]: false })}>{t("off")}</button>
+      </div>
+    </Row>
+  );
+  const hour = (label: string, key: "quiet_from" | "quiet_to") => (
+    <Row label={label}>
+      <select className="ssel" value={p[key]} disabled={!p.quiet} aria-label={`${t("quietHours")}: ${label}`} onChange={(e) => set({ [key]: Number(e.target.value) })}>
+        {HOURS.map((h) => (
+          <option key={h} value={h}>{`${String(h).padStart(2, "0")}:00`}</option>
+        ))}
+      </select>
+    </Row>
+  );
+  return (
+    <>
+      <Panel title={t("quietTitle")}>
+        {toggle(t("noticeSound"), "sound")}
+        {toggle(t("quietHours"), "quiet", t("quietHoursNote"))}
+        {hour(t("quietFrom"), "quiet_from")}
+        {hour(t("quietTo"), "quiet_to")}
+      </Panel>
+      <Panel title={t("mutedTitle")} aside={p.muted.length > 0 ? String(p.muted.length) : undefined}>
+        {p.muted.length === 0 ? (
+          <p className="vnote">{t("mutedNone")}</p>
+        ) : (
+          <ul className="rlist">
+            {p.muted.map((m) => (
+              <li key={m.key}>
+                <span className="path">{m.label}</span>
+                <span className="acts">
+                  <button className="btn s" onClick={() => set({ muted: p.muted.filter((x) => x.key !== m.key) })}>{t("unmuteNotices")}</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+    </>
+  );
+}
+
 /** Settings: what tracr may read, projects, time zone, the Claude quota switch, recording and data, about. */
 export function Settings({
   status,
@@ -551,6 +642,7 @@ export function Settings({
                 </div>
               </Row>
             </Panel>
+            <Quiet onChanged={onChanged} />
             <Panel title={t("jumpTitle")}>
               <Row label={t("jumpShortcut")} note={t("jumpShortcutNote")}>
                 <select className="ssel" value={prefs.jumpShortcut} disabled={busy} aria-label={t("jumpShortcut")} onChange={(e) => { const jumpShortcut = e.target.value as JumpShortcut; void run(async () => (await trySet({ jumpShortcut }), null)); }}>
@@ -586,6 +678,7 @@ export function Settings({
                 </div>
               </Row>
             </Panel>
+            <ClaudeAsks onChanged={onChanged} />
             <Panel title={t("data")}>
               <Row label={t("location")}><span className="mono path">{status.data_dir ? tildify(status.data_dir, status.home) : "–"}</span></Row>
               <Row label={t("ledger")}><span>{status.ledger_present ? t("ledgerPresent") : t("ledgerMissing")}</span></Row>

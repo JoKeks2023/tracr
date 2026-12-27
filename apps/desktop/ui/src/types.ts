@@ -622,10 +622,15 @@ export interface SessionContext {
 export type Outcome = "failed" | "blocked" | "refused";
 
 /** Tool calls that did not go through; read on demand, never stored. */
+export type Decider = "you" | "auto_check" | "rule" | "safety" | "hook" | "mode" | "other";
 export interface SessionOutcomes {
   session_id: string;
   supported: boolean;
   calls: { call: string; agent: string | null; outcome: Outcome }[];
+  /** Who let calls through and who stopped them; empty when the session does not record it. */
+  decisions: { by: Decider; allowed: number; stopped: number }[];
+  /** `category`: what the automatic check saw, as its fixed word. */
+  stopped: { call: string; by: Decider; category: string | null }[];
   unreadable: number;
 }
 
@@ -735,6 +740,20 @@ export interface QuotaPrefs {
   show_automated: boolean;
   jump_shortcut: JumpShortcut;
 }
+/** Sound, quiet hours (full hours of this Mac's clock) and muted projects of the notices. */
+export interface NoticePrefs {
+  sound: boolean;
+  quiet: boolean;
+  quiet_from: number;
+  quiet_to: number;
+  /** `key` as in ProjectEntry. */
+  muted: { key: string; label: string }[];
+}
+/** Whether Claude may ask tracr; `register` is null when the command line tool is missing. */
+export interface McpView {
+  enabled: boolean;
+  register: string | null;
+}
 /** The system-wide shortcut to the session that waits for you. */
 export type JumpShortcut = "off" | "ctrl_alt_j" | "ctrl_alt_t" | "ctrl_alt_cmd_j";
 
@@ -841,6 +860,9 @@ export interface SessionStat {
   native_session_id: string;
   session_id: string;
   cost_last_hour_nano: number | null;
+  cost_day_nano: number | null;
+  /** Requests per hour of the last 24, oldest first. */
+  activity: number[];
   last_request_at: number;
   context_tokens: number | null;
   cache_hit: number | null;
@@ -851,6 +873,8 @@ export interface Fleet {
   entries: RegistryEntry[];
   stats: SessionStat[];
   latest: Latest[];
+  /** What a session may cost in 24 hours before the cost alert speaks up; null when it is off. */
+  session_budget: number | null;
 }
 /** What a running session does, from the end of its transcript. */
 export interface Latest {
@@ -858,6 +882,8 @@ export interface Latest {
   /** It runs without asking (bypassPermissions); null when the end of the transcript does not say. */
   bypass: boolean | null;
   last_tool: { name: string; at: number; open: boolean } | null;
+  /** Commands and subagents still running in the background, oldest first. */
+  jobs: { id: string; kind: "command" | "agent"; description: string | null; started_at: number }[];
 }
 
 /** Where an environment item comes from: your own Claude folder or a plugin. */

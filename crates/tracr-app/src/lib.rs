@@ -20,9 +20,12 @@ pub mod export;
 pub mod files;
 pub mod fleet;
 pub mod hooks;
+pub mod jobs;
 pub mod latest;
 pub mod limits;
 pub mod manual;
+pub mod mcp;
+pub mod notices;
 pub mod outcomes;
 pub mod pricing;
 pub mod projects;
@@ -807,6 +810,28 @@ impl Reader {
             .ok()
     }
 
+    /// Whether the notices of a session are muted. A session that is not imported yet is not.
+    pub fn muted(&self, native_session_id: &str, prefs: &notices::NoticePrefs) -> Result<bool> {
+        let Some(id) = self
+            .session_id(native_session_id)
+            .filter(|_| !prefs.muted.is_empty())
+        else {
+            return Ok(false);
+        };
+        let derived = self.derived()?;
+        let cwd: Option<String> =
+            derived.query_row("SELECT cwd FROM agent_session WHERE id = ?1", [&id], |r| {
+                r.get(0)
+            })?;
+        let (repository, _) = tracr_store::derived::session_repository(&derived, &id)?;
+        let keys = projects::keys_of(
+            repository.as_deref(),
+            cwd.as_deref(),
+            &projects::read_config(&self.conn)?,
+        );
+        Ok(prefs.muted.iter().any(|m| keys.contains(&m.key)))
+    }
+
     /// Brings the terminal tab of a running session to the front.
     pub fn show_terminal(&self, native_session_id: &str) -> Result<terminal::Jump> {
         fleet::show_terminal(&self.config_paths()?, native_session_id)
@@ -820,15 +845,25 @@ impl Reader {
             now,
             quota::load_prefs(&self.data_dir).show_automated,
         )?;
+        let alerts = costwatch::load(&self.data_dir);
+        fleet.session_budget = Some(alerts.session).filter(|limit| alerts.enabled && *limit > 0);
         let running = fleet.entries.iter().filter(|e| e.alive);
+        let mut read = std::collections::HashSet::new();
         fleet.latest = running
-            .filter_map(|e| self.latest(&e.native_session_id))
+            .filter_map(|e| {
+                let path = self.main_transcript(&e.native_session_id)?;
+                let mut latest = latest::read(&path, &e.native_session_id).ok()?;
+                latest.jobs = jobs::running(&path, e.started_at).unwrap_or_default();
+                read.insert(path);
+                Some(latest)
+            })
             .collect();
+        jobs::keep_only(&read);
         Ok(fleet)
     }
 
     /// `None` for a session that is not imported yet or whose folder is not approved.
-    fn latest(&self, native_session_id: &str) -> Option<latest::Latest> {
+    fn main_transcript(&self, native_session_id: &str) -> Option<PathBuf> {
         let id = self.session_id(native_session_id)?;
         let roots = self.provider_paths().ok()?;
         let source =
@@ -837,7 +872,7 @@ impl Reader {
             .transcripts
             .iter()
             .find(|t| t.stream.native_agent.is_none())?;
-        latest::read(&main.path, native_session_id).ok()
+        Some(main.path.clone())
     }
 
     /// What has been spent right now (for the cost alerts).

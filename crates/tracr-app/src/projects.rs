@@ -523,6 +523,23 @@ pub struct ProjectOverview {
     pub pricing: crate::pricing::PricingInfo,
 }
 
+/// The keys (`ProjectEntry::key`) a session goes by: the entry it is listed
+/// under comes first, a repository inside a project after it.
+pub fn keys_of(repository: Option<&str>, cwd: Option<&str>, config: &ProjectConfig) -> Vec<String> {
+    let Some(repo) = repository else {
+        return cwd.map(|c| format!("dir:{c}")).into_iter().collect();
+    };
+    let project = config
+        .repository_projects
+        .get(repo)
+        .filter(|id| config.projects.iter().any(|p| &p.id == *id));
+    project
+        .map(|id| format!("project:{id}"))
+        .into_iter()
+        .chain([format!("repo:{repo}")])
+        .collect()
+}
+
 /// Groups the sessions of a range by project. Defined projects always appear
 /// (without activity they are empty); a repository that belongs to no project
 /// appears on its own; sessions without a repository are one `none` entry.

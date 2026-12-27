@@ -68,6 +68,8 @@ enum Command {
         #[command(subcommand)]
         command: HooksCommand,
     },
+    /// Answers Claude's questions about time, sessions and cost over MCP (stdin and stdout). Off until it is switched on in the app's settings.
+    Mcp,
     /// Used by Claude Code for its hooks once `hooks install` ran. Keeps only the event, the session id and the time.
     #[command(name = "hook", hide = true)]
     Hook,
@@ -450,6 +452,9 @@ fn run() -> Result<()> {
         Command::StatuslineTap => {
             statusline_tap(&dir);
             return Ok(());
+        }
+        Command::Mcp => {
+            return tracr_app::mcp::serve(&dir, std::io::stdin().lock(), std::io::stdout().lock());
         }
         Command::Hook => {
             use std::io::Read;

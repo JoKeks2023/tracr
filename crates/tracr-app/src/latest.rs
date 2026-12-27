@@ -12,6 +12,8 @@ use serde::Serialize;
 use serde_json::Value;
 use tracr_core::time::UtcMillis;
 
+use crate::jobs::Job;
+
 /// Both facts were within 50 kB of the end in real sessions; long tool results can push them further.
 const TAIL: u64 = 1 << 20;
 
@@ -30,6 +32,8 @@ pub struct Latest {
     /// `None`: the end of the transcript does not say.
     pub bypass: Option<bool>,
     pub last_tool: Option<LastTool>,
+    /// Commands and subagents that still run in the background, oldest first.
+    pub jobs: Vec<Job>,
 }
 
 pub(crate) fn read(path: &Path, native_session_id: &str) -> Result<Latest> {

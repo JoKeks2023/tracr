@@ -162,6 +162,7 @@
 .v2 .pj-item .m { display: flex; gap: 10px; color: var(--mute); font-size: 12px; }
 .v2 .pj-detail { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .v2 .pj-head { padding: 38px 24px 12px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+.v2 .pj-headrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .v2 .pj-title { margin: 0; font-size: 20px; font-weight: 600; color: var(--tx-hi); letter-spacing: -0.01em; }
 @media (max-width: 1000px) { .v2 .pj { grid-template-columns: 250px minmax(0, 1fr); } }
 
@@ -246,6 +247,18 @@
 .v2 .card { cursor: pointer; }
 .v2 .cardname { margin-top: -4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v2 .chip.hot { background: color-mix(in srgb, var(--bad) 22%, transparent); color: var(--bad); }
+.v2 .cardjobs { list-style: none; margin: 0; padding: 0 0 0 10px; border-left: 2px solid var(--line); display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--mute); }
+.v2 .cardjobs li { display: flex; justify-content: space-between; gap: 12px; }
+.v2 .cardjobs .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2 .cardjobs .mono { flex: none; }
+.v2 .cardday { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 12px; color: var(--mute); }
+.v2 .daybars { width: 96px; height: 16px; flex: none; fill: var(--acc); }
+.v2 .daybars .none { fill: var(--track); }
+.v2 .cardbudget { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.v2 .bbar { width: 64px; height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.v2 .bbar i { display: block; height: 100%; background: var(--acc); }
+.v2 .bbar.warn i { background: var(--warn); }
+.v2 .bbar.bad i { background: var(--bad); }
 .v2 .card-actions { display: flex; gap: 8px; }
 
 /* Environment (T-0016): rows that open in place, counts in the sub-navigation. */
