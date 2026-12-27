@@ -44,10 +44,10 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 | Item | Today |
 |---|---|
 | Permissions: what was allowed, blocked or refused, and why | done per session for Claude Code, [T-0067](tasks/T-0067_permissions/04_impl_report.md) |
-| Cost by effort, skill, MCP tool and subagent type | missing |
+| Cost by effort, skill, MCP tool and subagent type | done per session and period for Claude Code, by MCP server instead of tool, [T-0068](tasks/T-0068_cost-breakdown/04_impl_report.md), [T-0071](tasks/T-0071_range-breakdown/04_impl_report.md) |
 | Model fallbacks | missing |
 | Insights from `/insights` (outcome, friction) | missing |
-| Hook runs: count, failures, duration | missing |
+| Hook runs: count, failures, duration | done per session for Claude Code, [T-0069](tasks/T-0069_hook-runs/04_impl_report.md) |
 | Vertex AI prices | missing |
 | Cowork sessions | missing |
 
@@ -57,7 +57,7 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 | Read the content of skills, commands, agents, memory, plans and canon | names and facts only |
 | Project level `.claude/`, plugin components, MCP sign-in state | in part |
 | Rules: 72 plus drift checks in Claudoscope, among them settings, sessions, plugins, canon | 17 rules |
-| Secret scan: whole history and live alerts. Only the rule and the place are kept, never the secret | missing |
+| Secret scan: whole history and live alerts. Only the rule and the place are kept, never the secret | history done, [T-0070](tasks/T-0070_secret-scan/04_impl_report.md); live alerts missing |
 
 ## Stage 5: change the setup
 | Item | Today |
@@ -69,7 +69,8 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 ## Any time
 - Update inside the app, check can be switched off
 - Share card of a session as an image, without text from the transcript
-- Choose light or dark in the settings, single-colour menu bar icon
+- Choose light or dark in the settings: done, [T-0072](tasks/T-0072_appearance/04_impl_report.md)
+- Single-colour menu bar icon
 
 ## Only in tracr, and staying
 Your own working time, timer, corrections and day review; bindings, targets and cost per issue; plan limits with a forecast; Codex; CSV export; the Intel build. Still open there: GitHub and Huly context, finalizing and deleting, Windows ([mvp.md](mvp.md)).

@@ -1,6 +1,6 @@
 import { createContext, createElement, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "../api";
-import type { JumpShortcut, LimitWindow, QuotaPrefs } from "../types";
+import type { Appearance, JumpShortcut, LimitWindow, QuotaPrefs } from "../types";
 
 /** Display preferences for quota windows: kept beside the data, so the menu bar reads the same ones. */
 export interface Prefs {
@@ -13,12 +13,13 @@ export interface Prefs {
   notifyFinished: boolean;
   showAutomated: boolean;
   jumpShortcut: JumpShortcut;
+  appearance: Appearance;
 }
 
-const DEFAULTS: Prefs = { remaining: false, paceAware: true, menuBar: true, notify: true, rings: false, notifyWaiting: true, notifyFinished: true, showAutomated: false, jumpShortcut: "off" };
+const DEFAULTS: Prefs = { remaining: false, paceAware: true, menuBar: true, notify: true, rings: false, notifyWaiting: true, notifyFinished: true, showAutomated: false, jumpShortcut: "off", appearance: "system" };
 
-const fromBackend = (p: QuotaPrefs): Prefs => ({ remaining: p.remaining, paceAware: p.pace_aware, menuBar: p.menu_bar, notify: p.notify, rings: p.rings, notifyWaiting: p.notify_waiting, notifyFinished: p.notify_finished, showAutomated: p.show_automated, jumpShortcut: p.jump_shortcut });
-const toBackend = (p: Prefs): QuotaPrefs => ({ remaining: p.remaining, pace_aware: p.paceAware, menu_bar: p.menuBar, notify: p.notify, rings: p.rings, notify_waiting: p.notifyWaiting, notify_finished: p.notifyFinished, show_automated: p.showAutomated, jump_shortcut: p.jumpShortcut });
+const fromBackend = (p: QuotaPrefs): Prefs => ({ remaining: p.remaining, paceAware: p.pace_aware, menuBar: p.menu_bar, notify: p.notify, rings: p.rings, notifyWaiting: p.notify_waiting, notifyFinished: p.notify_finished, showAutomated: p.show_automated, jumpShortcut: p.jump_shortcut, appearance: p.appearance });
+const toBackend = (p: Prefs): QuotaPrefs => ({ remaining: p.remaining, pace_aware: p.paceAware, menu_bar: p.menuBar, notify: p.notify, rings: p.rings, notify_waiting: p.notifyWaiting, notify_finished: p.notifyFinished, show_automated: p.showAutomated, jump_shortcut: p.jumpShortcut, appearance: p.appearance });
 
 const Ctx = createContext<{ prefs: Prefs; set: (p: Partial<Prefs>) => void; trySet: (p: Partial<Prefs>) => Promise<void> }>({ prefs: DEFAULTS, set: () => {}, trySet: async () => {} });
 

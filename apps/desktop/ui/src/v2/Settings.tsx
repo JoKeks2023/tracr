@@ -8,11 +8,12 @@ import type { AutostartView, BindingConfig, BindingOp, BindingSubject, CostAlert
 import { useQuotaPrefs } from "./quota";
 import { Panel } from "./ui";
 
-type Pane = "sources" | "projects" | "time" | "quota" | "notices" | "recording" | "about";
-const PANES: { id: Pane; label: "stSources" | "projects" | "timeZone" | "quotaTitle" | "stNotices" | "stRecording" | "about" }[] = [
+type Pane = "sources" | "projects" | "time" | "look" | "quota" | "notices" | "recording" | "about";
+const PANES: { id: Pane; label: "stSources" | "projects" | "timeZone" | "lookTitle" | "quotaTitle" | "stNotices" | "stRecording" | "about" }[] = [
   { id: "sources", label: "stSources" },
   { id: "projects", label: "projects" },
   { id: "time", label: "timeZone" },
+  { id: "look", label: "lookTitle" },
   { id: "quota", label: "quotaTitle" },
   { id: "notices", label: "stNotices" },
   { id: "recording", label: "stRecording" },
@@ -580,6 +581,18 @@ export function Settings({
             <p className="vnote">
               {status.reviewed_days === 1 ? t("timeZoneLockedOne") : status.reviewed_days > 1 ? t("timeZoneLockedMany", { n: status.reviewed_days }) : t("timeZoneChange")}
             </p>
+          </Panel>
+        )}
+
+        {pane === "look" && (
+          <Panel title={t("lookColours")}>
+            <Row label={t("lookColours")} note={t("lookNote")}>
+              <div className="seg" role="group" aria-label={t("lookColours")}>
+                {(["system", "light", "dark"] as const).map((a) => (
+                  <button key={a} aria-pressed={prefs.appearance === a} onClick={() => setPrefs({ appearance: a })}>{t(`look_${a}`)}</button>
+                ))}
+              </div>
+            </Row>
           </Panel>
         )}
 

@@ -8,6 +8,7 @@ pub mod about;
 pub mod analytics;
 pub mod autostart;
 pub mod bindings;
+pub mod breakdown;
 pub mod chat;
 pub mod context;
 pub mod correct;
@@ -19,6 +20,7 @@ pub mod environment;
 pub mod export;
 pub mod files;
 pub mod fleet;
+pub mod hookruns;
 pub mod hooks;
 pub mod jobs;
 pub mod latest;
@@ -34,6 +36,7 @@ pub mod report;
 pub mod review;
 pub mod runtime;
 pub mod search;
+pub mod secrets;
 pub mod setup;
 pub mod targets;
 pub mod terminal;
@@ -985,6 +988,48 @@ impl Reader {
             &self.provider_paths()?,
             session_id,
         )
+    }
+
+    /// The cost of a session by effort, skill, MCP server and subagent type,
+    /// read on demand, never stored (T-0068).
+    pub fn session_breakdown(&self, session_id: &str) -> Result<breakdown::Breakdown> {
+        breakdown::breakdown(
+            &self.conn,
+            &self.derived()?,
+            &self.provider_paths()?,
+            &[session_id.to_owned()],
+            (i64::MIN, i64::MAX),
+        )
+    }
+
+    /// The same for all sessions of a range of days (T-0071). Reads all their transcripts.
+    pub fn range_breakdown(&self, from: &str, to: &str) -> Result<breakdown::Breakdown> {
+        let list = self.sessions(from, to)?.sessions;
+        let ids: Vec<String> = list.into_iter().map(|s| s.session_id).collect();
+        breakdown::breakdown(
+            &self.conn,
+            &self.derived()?,
+            &self.provider_paths()?,
+            &ids,
+            self.range_bounds(from, to)?,
+        )
+    }
+
+    /// The hook runs of a session: count, failures and duration, read on
+    /// demand, never stored (T-0069).
+    pub fn session_hook_runs(&self, session_id: &str) -> Result<hookruns::HookRuns> {
+        hookruns::hook_runs(
+            &self.conn,
+            &self.derived()?,
+            &self.provider_paths()?,
+            session_id,
+        )
+    }
+
+    /// Looks for keys and tokens in all transcripts below the approved provider
+    /// folders. Only when the user asks for it, never stored (T-0070).
+    pub fn secret_scan(&self) -> Result<secrets::SecretScan> {
+        secrets::scan(&self.conn, &self.derived()?, &self.provider_paths()?)
     }
 
     fn provider_paths(&self) -> Result<Vec<PathBuf>> {

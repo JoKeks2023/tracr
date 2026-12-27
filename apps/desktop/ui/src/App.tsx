@@ -252,9 +252,9 @@ export function App() {
   const today = isoToday();
   const oldest = days[days.length - 1];
   const [from, to] = rangeOf(scope, anchor);
-  const showProject = (id: string | null) => {
+  const showProject = (id: string | null, onDay = today) => {
     setScope("week");
-    setAnchor(today);
+    setAnchor(onDay);
     setFocusSession(id);
     setArea("projects");
   };
@@ -416,7 +416,7 @@ export function App() {
         )}
 
         {area === "environment" && status && (
-          <EnvironmentPage status={status} onError={reportError} onApproved={() => void api.status().then(setStatus)} />
+          <EnvironmentPage status={status} onOpenSession={showProject} onError={reportError} onApproved={() => void api.status().then(setStatus)} />
         )}
 
         {area === "settings" && status && (

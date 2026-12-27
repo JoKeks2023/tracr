@@ -1,3 +1,4 @@
+import { RangeCost } from "../SessionCost";
 import { useEffect, useState } from "react";
 import { api, errorText } from "../api";
 import { compact, modelName, providerName } from "../format";
@@ -152,6 +153,9 @@ export function LimitsPage({
           </div>
         </>
       )}
+      <Panel title={t("costFor")} aside={an ? `${an.from} – ${an.to}` : undefined}>
+        <RangeCost from={from} to={to} />
+      </Panel>
       {(limits?.credits ?? []).map((c) => (
         <Panel key={c.provider} title={`${providerName(c.provider)} · ${t("credits")}`} aside={t("statedAt", { time: clockLabel(c.observed_at) })}>
           <p className="mono">{c.unlimited ? t("creditsUnlimited") : c.has_credits ? `${c.balance ?? "?"}` : t("creditsNone")}</p>

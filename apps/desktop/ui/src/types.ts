@@ -622,6 +622,73 @@ export interface SessionContext {
 export type Outcome = "failed" | "blocked" | "refused";
 
 /** Tool calls that did not go through; read on demand, never stored. */
+export type SecretRule = "anthropic" | "openai" | "github" | "gitlab" | "aws" | "google" | "slack" | "stripe" | "npm" | "private_key";
+/** Where a key was found. The key itself never reaches the window. */
+export interface SecretFinding {
+  rule: SecretRule;
+  provider: string;
+  /** Null for a session tracr has not derived. */
+  session_id: string | null;
+  label: string | null;
+  subagent: boolean;
+  /** The first record with it. */
+  at: number | null;
+  records: number;
+}
+export interface SecretScan {
+  findings: SecretFinding[];
+  /** Different keys over all findings. */
+  secrets: number;
+  files: number;
+  unreadable: number;
+  /** Transcripts that are gone or not approved any more. */
+  gone: number;
+}
+/** One part of a session's requests; `name` null: the request states none. */
+export interface CostPart {
+  name: string | null;
+  requests: number;
+  amount_nano: number | null;
+  /** Requests without a price, or with a price for a part only. */
+  incomplete: number;
+}
+/** The cost of a session or a period, split four ways; every split covers all found requests. */
+export interface Breakdown {
+  /** Claude Code sessions. */
+  sessions: number;
+  /** Sessions of a provider that does not state what a request was for. */
+  unsupported: number;
+  currency: string;
+  requests: number;
+  not_found: number;
+  effort: CostPart[];
+  skill: CostPart[];
+  mcp_server: CostPart[];
+  agent: CostPart[];
+}
+/** Runs of one hook. `failed` and `unknown` are parts of `runs`. */
+export interface HookRun {
+  name: string;
+  /** Only when several hooks share the name. */
+  program: string | null;
+  number: number | null;
+  runs: number;
+  failed: number;
+  /** No outcome is recorded. */
+  unknown: number;
+  /** Runs with a recorded duration; the durations cover only these. */
+  timed: number;
+  total_ms: number | null;
+  longest_ms: number | null;
+}
+export interface HookRuns {
+  session_id: string;
+  supported: boolean;
+  hooks: HookRun[];
+  /** Hook records of a kind tracr does not know. */
+  other: number;
+  unreadable: number;
+}
 export type Decider = "you" | "auto_check" | "rule" | "safety" | "hook" | "mode" | "other";
 export interface SessionOutcomes {
   session_id: string;
@@ -728,6 +795,8 @@ export interface TargetOverview {
   pricing: PricingInfo;
 }
 
+export type Appearance = "system" | "light" | "dark";
+
 /** Stored beside the data: read by the window and by the menu bar alike. */
 export interface QuotaPrefs {
   remaining: boolean;
@@ -739,6 +808,7 @@ export interface QuotaPrefs {
   notify_finished: boolean;
   show_automated: boolean;
   jump_shortcut: JumpShortcut;
+  appearance: Appearance;
 }
 /** Sound, quiet hours (full hours of this Mac's clock) and muted projects of the notices. */
 export interface NoticePrefs {

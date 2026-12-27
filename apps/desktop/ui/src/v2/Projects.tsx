@@ -5,6 +5,8 @@ import { t } from "../i18n";
 import { periodLabel, type Scope } from "../nav";
 import { ChatView, type ChatJump } from "../Chat";
 import { SessionDetail } from "../SessionDetail";
+import { CostTab } from "../SessionCost";
+import { HooksSection } from "../SessionHooks";
 import { FilesView } from "../SessionFiles";
 import { ContextView, ToolsView, TraceView, useAbout, useOutcomes, useTrace } from "../SessionInsights";
 import type { CostView, NoticePrefs, ProjectEntry, ProjectOverview, SessionDay, SessionList, TargetEntry, TargetOverview, TargetSession } from "../types";
@@ -13,7 +15,7 @@ import { Stat } from "./ui";
 const SCOPES: Scope[] = ["day", "week", "month"];
 const SCOPE_LABEL = { day: "scopeDay", week: "scopeWeek", month: "scopeMonth" } as const;
 
-type Tab = "overview" | "chat" | "files" | "trace" | "context" | "tools";
+type Tab = "overview" | "chat" | "files" | "trace" | "context" | "tools" | "cost";
 type View = "projects" | "targets";
 const KIND_LABEL = { project: "kindProject", category: "kindCategory", label: "kindLabel", repository: "kindRepository" } as const;
 
@@ -101,9 +103,9 @@ function SessionPage({ s, list, onBack, backLabel }: { s: SessionDay; list: Sess
         )}
       </header>
       <div className="seg" role="group" aria-label={t("tabsAria")} style={{ alignSelf: "flex-start" }}>
-        {(["overview", "chat", "files", "trace", "context", "tools"] as const).map((k) => (
+        {(["overview", "chat", "files", "trace", "context", "tools", "cost"] as const).map((k) => (
           <button key={k} aria-pressed={tab === k} onClick={() => (setTab(k), setJump(null))}>
-            {t(({ overview: "tabOverview", chat: "tabChat", files: "tabFiles", trace: "tabTrace", context: "tabContext", tools: "tabTools" } as const)[k])}
+            {t(({ overview: "tabOverview", chat: "tabChat", files: "tabFiles", trace: "tabTrace", context: "tabContext", tools: "tabTools", cost: "tabCost" } as const)[k])}
           </button>
         ))}
       </div>
@@ -116,6 +118,8 @@ function SessionPage({ s, list, onBack, backLabel }: { s: SessionDay; list: Sess
         {tab === "trace" && trace && <TraceView trace={trace} outcomes={outcomes} about={about} onChat={toChat} />}
         {tab === "context" && trace && <ContextView trace={trace} sessionId={s.session_id} />}
         {tab === "tools" && trace && <ToolsView trace={trace} outcomes={outcomes} />}
+        {tab === "tools" && trace && <HooksSection sessionId={s.session_id} />}
+        {tab === "cost" && <CostTab sessionId={s.session_id} />}
       </div>
     </div>
   );
