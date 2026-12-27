@@ -128,7 +128,7 @@ function SessionCard({
     <div className="card" role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === "Enter" && onOpen()}>
       <div className="t1">
         <b>{s.label ?? t("noWorkingDir")}</b>
-        <span className="mono vnote">{live?.state === "waiting" ? t("liveWaiting", { time: ago(live.since, now) }) : live?.state === "your_turn" ? t("liveYourTurn", { time: ago(live.since, now) }) : last ? ago(last, now) : ""}</span>
+        <span className="mono vnote">{live?.state === "waiting" ? t("liveWaiting", { time: spanText(now - live.since) }) : live?.state === "your_turn" ? t("liveYourTurn", { time: spanText(now - live.since) }) : last ? ago(last, now) : ""}</span>
       </div>
       {reg?.name && <div className="vnote cardname">{reg.name}</div>}
       <div className="chips">

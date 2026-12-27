@@ -112,7 +112,8 @@
 .v2 .card:hover { border-color: var(--line-2); }
 .v2 .card .t1 { display: flex; justify-content: space-between; gap: 8px; }
 .v2 .card .t1 b { font-weight: 600; color: var(--tx-hi); }
-.v2 .meters { display: flex; gap: 14px; align-items: center; color: var(--mute); font-size: 12px; }
+.v2 .meters { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; color: var(--mute); font-size: 12px; }
+.v2 .card .meters > span { white-space: nowrap; }
 
 /* day strip */
 .v2 .daystrip .dlane { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; height: 22px; }
