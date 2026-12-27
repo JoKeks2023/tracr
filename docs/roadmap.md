@@ -44,7 +44,7 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 | Item | Today |
 |---|---|
 | Permissions: what was allowed, blocked or refused, and why | done per session for Claude Code, [T-0067](tasks/T-0067_permissions/04_impl_report.md) |
-| Cost by effort, skill, MCP tool and subagent type | missing |
+| Cost by effort, skill, MCP tool and subagent type | done per session for Claude Code, by MCP server instead of tool, [T-0068](tasks/T-0068_cost-breakdown/04_impl_report.md) |
 | Model fallbacks | missing |
 | Insights from `/insights` (outcome, friction) | missing |
 | Hook runs: count, failures, duration | missing |

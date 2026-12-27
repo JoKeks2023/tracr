@@ -8,6 +8,7 @@ pub mod about;
 pub mod analytics;
 pub mod autostart;
 pub mod bindings;
+pub mod breakdown;
 pub mod chat;
 pub mod context;
 pub mod correct;
@@ -980,6 +981,17 @@ impl Reader {
     /// on demand from the approved provider folders, never stored (T-0057).
     pub fn session_about(&self, session_id: &str) -> Result<about::SessionAbout> {
         about::session_about(
+            &self.conn,
+            &self.derived()?,
+            &self.provider_paths()?,
+            session_id,
+        )
+    }
+
+    /// The cost of a session by effort, skill, MCP server and subagent type,
+    /// read on demand, never stored (T-0068).
+    pub fn session_breakdown(&self, session_id: &str) -> Result<breakdown::Breakdown> {
+        breakdown::breakdown(
             &self.conn,
             &self.derived()?,
             &self.provider_paths()?,

@@ -622,6 +622,26 @@ export interface SessionContext {
 export type Outcome = "failed" | "blocked" | "refused";
 
 /** Tool calls that did not go through; read on demand, never stored. */
+/** One part of a session's requests; `name` null: the request states none. */
+export interface CostPart {
+  name: string | null;
+  requests: number;
+  amount_nano: number | null;
+  /** Requests without a price, or with a price for a part only. */
+  incomplete: number;
+}
+/** The whole session's cost, split four ways; every split covers all found requests. */
+export interface Breakdown {
+  session_id: string;
+  supported: boolean;
+  currency: string;
+  requests: number;
+  not_found: number;
+  effort: CostPart[];
+  skill: CostPart[];
+  mcp_server: CostPart[];
+  agent: CostPart[];
+}
 export type Decider = "you" | "auto_check" | "rule" | "safety" | "hook" | "mode" | "other";
 export interface SessionOutcomes {
   session_id: string;

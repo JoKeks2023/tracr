@@ -527,6 +527,17 @@ async fn session_outcomes(
         .map_err(err)
 }
 
+/// The cost of a session by effort, skill, MCP server and subagent type, read on demand.
+#[tauri::command]
+async fn session_breakdown(
+    ctx: tauri::State<'_, Ctx>,
+    session_id: String,
+) -> Result<tracr_app::breakdown::Breakdown, String> {
+    Reader::open(&ctx.dir()?)
+        .and_then(|r| r.session_breakdown(&session_id))
+        .map_err(err)
+}
+
 /// How full the context of a session is, and with what, read on demand.
 #[tauri::command]
 async fn session_context(
@@ -1894,6 +1905,7 @@ fn main() {
             open_changed_file,
             session_chat,
             session_outcomes,
+            session_breakdown,
             session_context,
             session_about,
             open_pull_request,

@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 export type RootKind = "provider" | "repository" | "config";
 import type { BindingConfig, BindingOp, ProjectOp, ProjectsView, SessionQuery, SessionSearch, SetupView } from "./types";
-import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, ChatPage, ChatQuery, FilesOnDisk, SessionAbout, SessionContext, SessionFiles, SessionOutcomes, SessionTrace, Limits, ProjectOverview, QuotaPrefs, HooksView, AutostartView, Jump, Environment, Analytics, CostAlertPrefs, McpView, NoticePrefs, Fleet, Status, TargetOption, TargetOverview } from "./types";
+import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, ChatPage, ChatQuery, FilesOnDisk, SessionAbout, SessionContext, SessionFiles, SessionOutcomes, SessionTrace, Limits, ProjectOverview, QuotaPrefs, HooksView, AutostartView, Jump, Environment, Analytics, Breakdown, CostAlertPrefs, McpView, NoticePrefs, Fleet, Status, TargetOption, TargetOverview } from "./types";
 
 // The only way the window reaches tracr: its own commands (AD-12).
 export const api = {
@@ -16,6 +16,7 @@ export const api = {
   sessionFilesOnDisk: (sessionId: string) => invoke<FilesOnDisk>("session_files_on_disk", { sessionId }),
   sessionChat: (sessionId: string, query: ChatQuery) => invoke<ChatPage>("session_chat", { sessionId, query }),
   sessionOutcomes: (sessionId: string) => invoke<SessionOutcomes>("session_outcomes", { sessionId }),
+  sessionBreakdown: (sessionId: string) => invoke<Breakdown>("session_breakdown", { sessionId }),
   sessionContext: (sessionId: string) => invoke<SessionContext>("session_context", { sessionId }),
   sessionAbout: (sessionId: string) => invoke<SessionAbout>("session_about", { sessionId }),
   openPullRequest: (sessionId: string, repository: string, number: number) =>
