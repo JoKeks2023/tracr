@@ -843,6 +843,8 @@ impl Reader {
             now,
             quota::load_prefs(&self.data_dir).show_automated,
         )?;
+        let alerts = costwatch::load(&self.data_dir);
+        fleet.session_budget = Some(alerts.session).filter(|limit| alerts.enabled && *limit > 0);
         let running = fleet.entries.iter().filter(|e| e.alive);
         fleet.latest = running
             .filter_map(|e| self.latest(&e.native_session_id))

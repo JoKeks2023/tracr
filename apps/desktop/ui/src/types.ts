@@ -850,6 +850,9 @@ export interface SessionStat {
   native_session_id: string;
   session_id: string;
   cost_last_hour_nano: number | null;
+  cost_day_nano: number | null;
+  /** Requests per hour of the last 24, oldest first. */
+  activity: number[];
   last_request_at: number;
   context_tokens: number | null;
   cache_hit: number | null;
@@ -860,6 +863,8 @@ export interface Fleet {
   entries: RegistryEntry[];
   stats: SessionStat[];
   latest: Latest[];
+  /** What a session may cost in 24 hours before the cost alert speaks up; null when it is off. */
+  session_budget: number | null;
 }
 /** What a running session does, from the end of its transcript. */
 export interface Latest {

@@ -247,6 +247,14 @@
 .v2 .card { cursor: pointer; }
 .v2 .cardname { margin-top: -4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v2 .chip.hot { background: color-mix(in srgb, var(--bad) 22%, transparent); color: var(--bad); }
+.v2 .cardday { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 12px; color: var(--mute); }
+.v2 .daybars { width: 96px; height: 16px; flex: none; fill: var(--acc); }
+.v2 .daybars .none { fill: var(--track); }
+.v2 .cardbudget { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.v2 .bbar { width: 64px; height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.v2 .bbar i { display: block; height: 100%; background: var(--acc); }
+.v2 .bbar.warn i { background: var(--warn); }
+.v2 .bbar.bad i { background: var(--bad); }
 .v2 .card-actions { display: flex; gap: 8px; }
 
 /* Environment (T-0016): rows that open in place, counts in the sub-navigation. */

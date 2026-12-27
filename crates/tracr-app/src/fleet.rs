@@ -146,6 +146,10 @@ pub struct SessionStat {
     pub session_id: String,
     /// Estimated spend of the last 60 minutes, subagents included (nano-units; `None` when nothing was priced).
     pub cost_last_hour_nano: Option<i64>,
+    /// The same for the last 24 hours: what a cost alert per session is judged on.
+    pub cost_day_nano: Option<i64>,
+    /// Requests per hour of the last 24, oldest first, subagents included.
+    pub activity: Vec<u32>,
     pub last_request_at: i64,
     /// Input of the last main-chain request in tokens (fresh + cache read + cache write).
     pub context_tokens: Option<i64>,
@@ -171,8 +175,30 @@ pub fn stats(conn: &Connection, now: i64, show_automated: bool) -> Result<Vec<Se
     } else {
         format!(" AND COALESCE(u.model, '') NOT IN ({automated})")
     };
-    // Spend of the last hour per session, all actors.
+    // Per session, all actors: spend of the last hour, and of the last day with its requests per hour.
     let mut spend: BTreeMap<String, Option<i64>> = BTreeMap::new();
+    let mut days: BTreeMap<String, (Option<i64>, Vec<u32>)> = BTreeMap::new();
+    {
+        let mut stmt = conn.prepare(&format!(
+            "SELECT u.session_id, (?2 - u.extent_start) / {TTL_1H}, SUM(c.amount_nano), COUNT(*) FROM usage_record u
+             LEFT JOIN cost_estimate c ON c.usage_id = u.id AND c.pricing_revision = ?3
+             WHERE u.canonical = 1 AND u.identified = 1 AND u.session_id IS NOT NULL
+               AND u.extent_start > ?1 AND u.extent_start <= ?2{filter}
+             GROUP BY 1, 2"
+        ))?;
+        let mut rows = stmt.query(rusqlite::params![now - 24 * TTL_1H, now, revision])?;
+        while let Some(r) = rows.next()? {
+            let (id, ago): (String, u8) = (r.get(0)?, r.get(1)?);
+            let (nano, requests): (Option<i64>, u32) = (r.get(2)?, r.get(3)?);
+            let day = days.entry(id).or_insert_with(|| (None, vec![0; 24]));
+            if let Some(n) = nano {
+                day.0 = Some(day.0.unwrap_or(0) + n);
+            }
+            if let Some(slot) = 23_usize.checked_sub(ago.into()) {
+                day.1[slot] += requests;
+            }
+        }
+    }
     {
         let mut stmt = conn.prepare(&format!(
             "SELECT u.session_id, SUM(c.amount_nano) FROM usage_record u
@@ -223,7 +249,13 @@ pub fn stats(conn: &Connection, now: i64, show_automated: bool) -> Result<Vec<Se
         let (session_id, native, at, fresh, total, read, creation, one_hour) = row?;
         let all = total.or_else(|| Some(fresh? + read? + creation?));
         let ttl = if one_hour { TTL_1H } else { TTL_5M };
+        let (cost_day_nano, activity) = days
+            .get(&session_id)
+            .cloned()
+            .unwrap_or_else(|| (None, vec![0; 24]));
         out.push(SessionStat {
+            cost_day_nano,
+            activity,
             cost_last_hour_nano: spend.get(&session_id).copied().flatten(),
             native_session_id: native,
             session_id,
@@ -248,6 +280,9 @@ pub struct Fleet {
     pub stats: Vec<SessionStat>,
     /// What the running sessions do, where their transcript can be read.
     pub latest: Vec<Latest>,
+    /// What a session may cost in 24 hours before the cost alert speaks up, in
+    /// whole currency units. `None` when that alert is off.
+    pub session_budget: Option<u32>,
 }
 
 pub fn fleet(
@@ -264,5 +299,6 @@ pub fn fleet(
         entries: registry(config_roots),
         stats: stats(conn, now, show_automated)?,
         latest: Vec::new(),
+        session_budget: None,
     })
 }
