@@ -733,7 +733,10 @@ export interface QuotaPrefs {
   notify_waiting: boolean;
   notify_finished: boolean;
   show_automated: boolean;
+  jump_shortcut: JumpShortcut;
 }
+/** The system-wide shortcut to the session that waits for you. */
+export type JumpShortcut = "off" | "ctrl_alt_j" | "ctrl_alt_t" | "ctrl_alt_cmd_j";
 
 export interface LiveSession {
   /** Claude's own session id (`native_session_id` of a derived session). */
@@ -847,6 +850,14 @@ export interface Fleet {
   registry_available: boolean;
   entries: RegistryEntry[];
   stats: SessionStat[];
+  latest: Latest[];
+}
+/** What a running session does, from the end of its transcript. */
+export interface Latest {
+  native_session_id: string;
+  /** It runs without asking (bypassPermissions); null when the end of the transcript does not say. */
+  bypass: boolean | null;
+  last_tool: { name: string; at: number; open: boolean } | null;
 }
 
 /** Where an environment item comes from: your own Claude folder or a plugin. */

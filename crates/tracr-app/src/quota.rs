@@ -15,6 +15,32 @@ use serde::{Deserialize, Serialize};
 
 use crate::limits::LimitWindow;
 
+/// The system-wide shortcut that leads to the session that waits for you.
+/// A fixed list: none of them belongs to macOS or types a character people use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum JumpShortcut {
+    CtrlAltJ,
+    CtrlAltT,
+    CtrlAltCmdJ,
+    /// Also what an unknown name from a newer version means.
+    #[default]
+    #[serde(other)]
+    Off,
+}
+
+impl JumpShortcut {
+    /// As the shortcut library writes it.
+    pub fn keys(self) -> Option<&'static str> {
+        match self {
+            Self::CtrlAltJ => Some("ctrl+alt+KeyJ"),
+            Self::CtrlAltT => Some("ctrl+alt+KeyT"),
+            Self::CtrlAltCmdJ => Some("ctrl+alt+super+KeyJ"),
+            Self::Off => None,
+        }
+    }
+}
+
 /// Preferences for showing quota. Stored beside the data, read by the window and the menu bar alike.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -35,6 +61,8 @@ pub struct QuotaPrefs {
     pub notify_finished: bool,
     /// List automated sessions too (e.g. Codex's auto-review). Off: they are left out of lists and totals.
     pub show_automated: bool,
+    /// Go to the terminal of the session that waits, from anywhere.
+    pub jump_shortcut: JumpShortcut,
 }
 
 impl Default for QuotaPrefs {
@@ -48,6 +76,7 @@ impl Default for QuotaPrefs {
             notify_waiting: true,
             notify_finished: true,
             show_automated: false,
+            jump_shortcut: JumpShortcut::Off,
         }
     }
 }

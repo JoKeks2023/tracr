@@ -305,6 +305,7 @@ export function App() {
       case "area_environment": return setArea("environment");
       case "area_worktime": return setArea("worktime");
       case "palette": return setPalette(true);
+      case "jump_not_allowed": return setNotice({ text: t("jumpNotAllowed"), error: true });
       case "overview": return (setArea("worktime"), setPage("day"));
       case "history": return (setArea("worktime"), setPage("history"));
       case "prev_day": return shiftPeriod(-1);

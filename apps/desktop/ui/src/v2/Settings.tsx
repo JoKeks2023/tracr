@@ -4,7 +4,7 @@ import { tildify } from "../format";
 import { locale, t } from "../i18n";
 import { RootsPicker } from "../RootsPicker";
 import { targetName } from "../SessionSheet";
-import type { AutostartView, BindingConfig, BindingOp, BindingSubject, CostAlertPrefs, HooksView, Limits, ProjectOp, ProjectsView, Status, TargetOption } from "../types";
+import type { AutostartView, BindingConfig, BindingOp, BindingSubject, CostAlertPrefs, HooksView, JumpShortcut, Limits, ProjectOp, ProjectsView, Status, TargetOption } from "../types";
 import { useQuotaPrefs } from "./quota";
 import { Panel } from "./ui";
 
@@ -402,7 +402,7 @@ export function Settings({
       return value === "" ? t("zoneSystem", { zone: status.system_timezone ?? "" }) : t("zoneSet", { zone: value });
     });
   const tap = limits?.claude_tap;
-  const { prefs, set: setPrefs } = useQuotaPrefs();
+  const { prefs, set: setPrefs, trySet } = useQuotaPrefs();
   const [hooks, setHooks] = useState<HooksView | null>(null);
   const [autostart, setAutostart] = useState<AutostartView | null>(null);
   useEffect(() => {
@@ -549,6 +549,16 @@ export function Settings({
                   <button aria-pressed={prefs.notifyFinished} onClick={() => setPrefs({ notifyFinished: true })}>{t("on")}</button>
                   <button aria-pressed={!prefs.notifyFinished} onClick={() => setPrefs({ notifyFinished: false })}>{t("off")}</button>
                 </div>
+              </Row>
+            </Panel>
+            <Panel title={t("jumpTitle")}>
+              <Row label={t("jumpShortcut")} note={t("jumpShortcutNote")}>
+                <select className="ssel" value={prefs.jumpShortcut} disabled={busy} aria-label={t("jumpShortcut")} onChange={(e) => { const jumpShortcut = e.target.value as JumpShortcut; void run(async () => (await trySet({ jumpShortcut }), null)); }}>
+                  <option value="off">{t("jumpShortcutOff")}</option>
+                  <option value="ctrl_alt_j">⌃⌥J</option>
+                  <option value="ctrl_alt_t">⌃⌥T</option>
+                  <option value="ctrl_alt_cmd_j">⌃⌥⌘J</option>
+                </select>
               </Row>
             </Panel>
             <CostAlerts onChanged={onChanged} />

@@ -20,6 +20,7 @@ pub mod export;
 pub mod files;
 pub mod fleet;
 pub mod hooks;
+pub mod latest;
 pub mod limits;
 pub mod manual;
 pub mod outcomes;
@@ -786,6 +787,26 @@ impl Reader {
             .collect())
     }
 
+    /// The sessions that wait for you, in the order the shortcut visits them.
+    pub fn waiting(&self, live: &[hooks::LiveSession]) -> Result<Vec<String>> {
+        Ok(fleet::waiting(
+            live,
+            &fleet::registry(&self.config_paths()?),
+        ))
+    }
+
+    /// The id of a session in tracr by Claude's own session id.
+    pub fn session_id(&self, native_session_id: &str) -> Option<String> {
+        self.derived()
+            .ok()?
+            .query_row(
+                "SELECT id FROM agent_session WHERE native_session_id = ?1 LIMIT 1",
+                [native_session_id],
+                |r| r.get(0),
+            )
+            .ok()
+    }
+
     /// Brings the terminal tab of a running session to the front.
     pub fn show_terminal(&self, native_session_id: &str) -> Result<terminal::Jump> {
         fleet::show_terminal(&self.config_paths()?, native_session_id)
@@ -793,12 +814,30 @@ impl Reader {
 
     /// Running sessions (Claude Code's registry, from the approved home folder) with spend of the last hour and cache life.
     pub fn fleet(&self, now: i64) -> Result<fleet::Fleet> {
-        fleet::fleet(
+        let mut fleet = fleet::fleet(
             &self.derived()?,
             &self.config_paths()?,
             now,
             quota::load_prefs(&self.data_dir).show_automated,
-        )
+        )?;
+        let running = fleet.entries.iter().filter(|e| e.alive);
+        fleet.latest = running
+            .filter_map(|e| self.latest(&e.native_session_id))
+            .collect();
+        Ok(fleet)
+    }
+
+    /// `None` for a session that is not imported yet or whose folder is not approved.
+    fn latest(&self, native_session_id: &str) -> Option<latest::Latest> {
+        let id = self.session_id(native_session_id)?;
+        let roots = self.provider_paths().ok()?;
+        let source =
+            transcripts::of_session(&self.conn, &self.derived().ok()?, &roots, &id).ok()?;
+        let main = source
+            .transcripts
+            .iter()
+            .find(|t| t.stream.native_agent.is_none())?;
+        latest::read(&main.path, native_session_id).ok()
     }
 
     /// What has been spent right now (for the cost alerts).

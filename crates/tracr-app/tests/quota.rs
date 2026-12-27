@@ -3,7 +3,7 @@
 
 use tracr_app::limits::LimitWindow;
 use tracr_app::quota::{
-    Level, Pace, QuotaPrefs, Watcher, forecast, level, menu_bar_text, tightest,
+    JumpShortcut, Level, Pace, QuotaPrefs, Watcher, forecast, level, menu_bar_text, tightest,
 };
 
 const OBSERVED: i64 = 1_000_000_000_000;
@@ -140,6 +140,7 @@ fn prefs_round_trip_and_unknown_files_fall_back_to_defaults() {
         notify_waiting: false,
         notify_finished: false,
         show_automated: true,
+        jump_shortcut: JumpShortcut::CtrlAltJ,
     };
     tracr_app::quota::save_prefs(dir.path(), &p).unwrap();
     assert_eq!(tracr_app::quota::load_prefs(dir.path()), p);
@@ -157,4 +158,16 @@ fn the_first_look_is_silent_for_every_window_not_only_the_first() {
     weekly.window = "weekly".into();
     weekly.window_minutes = Some(10_080);
     assert!(w.changes(&[win(10.0, 0.5), weekly], false).is_empty());
+}
+
+#[test]
+fn the_shortcut_is_off_by_default_and_an_unknown_one_keeps_the_other_settings() {
+    let p: QuotaPrefs = serde_json::from_str(r#"{"rings":true}"#).unwrap();
+    assert_eq!((p.rings, p.jump_shortcut), (true, JumpShortcut::Off));
+    let p: QuotaPrefs =
+        serde_json::from_str(r#"{"rings":true,"jump_shortcut":"hyper_x"}"#).unwrap();
+    assert_eq!((p.rings, p.jump_shortcut), (true, JumpShortcut::Off));
+    let j = serde_json::to_string(&JumpShortcut::CtrlAltCmdJ).unwrap();
+    assert_eq!(j, r#""ctrl_alt_cmd_j""#);
+    assert_eq!(JumpShortcut::Off.keys(), None);
 }

@@ -19,11 +19,14 @@ use tauri::{
     Emitter, Manager, PhysicalPosition, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent,
     Wry,
 };
-use tauri_plugin_notification::NotificationExt;
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tracr_app::day::{DayAgents, DayList, SessionList};
 use tracr_app::quota::{self, Level, QuotaPrefs};
 use tracr_app::runtime::{Refreshed, Runtime, RuntimeStatus};
+use tracr_app::terminal::Jump;
 use tracr_app::{App, Reader, RootKind, SystemClock, default_data_dir, proposed_provider_roots};
+
+mod notice;
 
 const CLIENT: &str = "tracr-desktop";
 
@@ -668,7 +671,15 @@ async fn set_quota_prefs(
     ctx: tauri::State<'_, Ctx>,
     prefs: QuotaPrefs,
 ) -> Result<(), String> {
-    quota::save_prefs(&ctx.dir()?, &prefs).map_err(err)?;
+    let dir = ctx.dir()?;
+    let before = quota::load_prefs(&dir).jump_shortcut;
+    if before != prefs.jump_shortcut
+        && let Err(e) = set_shortcut(&app, prefs.jump_shortcut)
+    {
+        let _ = set_shortcut(&app, before);
+        return Err(e);
+    }
+    quota::save_prefs(&dir, &prefs).map_err(err)?;
     quota_tick(&app, None); // show the change at once
     Ok(())
 }
@@ -1167,12 +1178,8 @@ fn quota_tick(app: &tauri::AppHandle, watcher: Option<&mut quota::Watcher>) {
                 (_, true) => ("Kontingent ist aufgebraucht", "verbraucht"),
                 (_, false) => ("Quota is used up", "used"),
             };
-            let _ = app
-                .notification()
-                .builder()
-                .title(title)
-                .body(format!("{name}: {:.0} % {tail}", a.used_percent))
-                .show();
+            let body = format!("{name}: {:.0} % {tail}", a.used_percent);
+            notice::show(app, title, &body, None);
         }
     }
     refresh_tray(app);
@@ -1229,7 +1236,7 @@ fn cost_tick(app: &tauri::AppHandle, watcher: &mut tracr_app::costwatch::CostWat
                 a.amount, a.crossed
             )
         };
-        let _ = app.notification().builder().title(title).body(body).show();
+        notice::show(app, title, &body, None);
     }
 }
 
@@ -1261,12 +1268,16 @@ fn hook_tick(app: &tauri::AppHandle, last_seen: &mut i64) {
             ("Stop", false) => (prefs.notify_finished, "Your turn"),
             _ => (false, ""),
         };
+        // Answered or closed: its notice is out of date.
+        if matches!(e.event.as_str(), "UserPromptSubmit" | "SessionEnd") {
+            notice::withdraw(&e.session);
+        }
         if want {
             let label = reader
                 .as_ref()
                 .and_then(|r| r.session_label(&e.session))
                 .unwrap_or_else(|| "Claude Code".to_owned());
-            let _ = app.notification().builder().title(title).body(label).show();
+            notice::show(app, title, &label, Some(&e.session));
         }
     }
     *last_seen = newest.max(*last_seen);
@@ -1370,6 +1381,83 @@ fn show_main(app: &tauri::AppHandle) {
         let _ = w.show();
         let _ = w.set_focus();
     }
+}
+
+/// Registers the system-wide shortcut, or none. The one before is given up in any case.
+fn set_shortcut(app: &tauri::AppHandle, choice: quota::JumpShortcut) -> Result<(), String> {
+    let keys = app.global_shortcut();
+    keys.unregister_all().map_err(|e| e.to_string())?;
+    match choice.keys() {
+        Some(k) => keys.register(k).map_err(|e| e.to_string()),
+        None => Ok(()),
+    }
+}
+
+/// A click on a notice: to the session's terminal tab, or just to tracr.
+fn notice_clicked(app: &tauri::AppHandle, native_session_id: Option<&str>) {
+    match native_session_id {
+        Some(id) => jump_or_open(app, id.to_owned()),
+        None => show_main(app),
+    }
+}
+
+/// To the terminal tab of a session; when that fails, to the session in
+/// tracr. On a thread of its own: macOS may ask the user first.
+fn jump_or_open(app: &tauri::AppHandle, native_session_id: String) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let Ok(reader) = app
+            .state::<Ctx>()
+            .dir()
+            .and_then(|d| Reader::open(&d).map_err(err))
+        else {
+            return show_main(&app);
+        };
+        let jump = reader.show_terminal(&native_session_id);
+        if matches!(jump, Ok(Jump::Done)) {
+            return;
+        }
+        show_main(&app);
+        if let Some(id) = reader.session_id(&native_session_id) {
+            let _ = app.emit_to("main", "menu", format!("session:{id}"));
+        }
+        if matches!(jump, Ok(Jump::NotAllowed)) {
+            let _ = app.emit_to("main", "menu", "jump_not_allowed");
+        }
+    });
+}
+
+/// The shortcut: to the session that waits, and pressed again soon to the next one.
+fn jump_to_waiting(app: &tauri::AppHandle) {
+    static LAST: Mutex<Option<(String, i64)>> = Mutex::new(None);
+    const AGAIN_MS: i64 = 20_000;
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let hooks_on = claude_settings().is_ok_and(|s| tracr_app::hooks::installed(&s));
+        let list = app
+            .state::<Ctx>()
+            .dir()
+            .and_then(|d| {
+                let live = if hooks_on {
+                    tracr_app::hooks::live(&d, now_ms(), 24 * 3_600_000)
+                } else {
+                    Vec::new()
+                };
+                Reader::open(&d).and_then(|r| r.waiting(&live)).map_err(err)
+            })
+            .unwrap_or_default();
+        let mut last = LAST.lock().expect("shortcut lock");
+        let after = last
+            .as_ref()
+            .filter(|(_, at)| now_ms() - at < AGAIN_MS)
+            .and_then(|(id, _)| list.iter().position(|x| x == id));
+        let Some(next) = list.get(after.map_or(0, |i| (i + 1) % list.len())) else {
+            return show_main(&app); // nobody waits
+        };
+        *last = Some((next.clone(), now_ms()));
+        drop(last);
+        jump_or_open(&app, next.clone());
+    });
 }
 
 /// Popover width and the height it starts with (logical points); the page reports its real height.
@@ -1711,6 +1799,16 @@ fn main() {
         .manage(ctx)
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(
+            // Used from here only: the window has no permission for it.
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _, event| {
+                    if event.state == ShortcutState::Pressed {
+                        jump_to_waiting(app);
+                    }
+                })
+                .build(),
+        )
         .invoke_handler(tauri::generate_handler![
             status,
             approve_roots,
@@ -1825,12 +1923,17 @@ fn main() {
                 show_popover(app.handle(), None);
             }
             // macOS asks once whether tracr may notify (only when alerts are on).
-            if app
-                .state::<Ctx>()
-                .dir()
-                .is_ok_and(|d| quota::load_prefs(&d).notify)
+            let prefs = app.state::<Ctx>().dir().map(|d| quota::load_prefs(&d));
+            notice::init(
+                app.handle(),
+                prefs
+                    .as_ref()
+                    .is_ok_and(|p| p.notify || p.notify_waiting || p.notify_finished),
+            );
+            if let Ok(p) = &prefs
+                && let Err(e) = set_shortcut(app.handle(), p.jump_shortcut)
             {
-                let _ = app.notification().request_permission();
+                eprintln!("the shortcut is not available: {e}");
             }
             // Quota in the menu bar and alerts when a window gets worse: every 30 s.
             let quota_handle = app.handle().clone();

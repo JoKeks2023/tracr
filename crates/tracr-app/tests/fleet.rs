@@ -130,3 +130,61 @@ fn stats_give_spend_of_the_last_hour_the_last_request_and_the_cache_life() {
         "nothing spent in the last hour"
     );
 }
+
+#[test]
+fn the_shortcut_visits_questions_first_then_the_latest_finished() {
+    use tracr_app::hooks::{LiveSession, LiveState};
+    use tracr_app::terminal::TerminalApp;
+    let entry = |id: &str, status: &str, since: i64| fleet::RegistryEntry {
+        native_session_id: id.into(),
+        pid: Some(1),
+        alive: true,
+        status: Some(status.into()),
+        status_since: Some(since),
+        started_at: None,
+        name: None,
+        cwd: None,
+        version: None,
+        kind: None,
+        terminal: Some(TerminalApp::Terminal),
+    };
+    let live = |id: &str, state, since| LiveSession {
+        session: id.into(),
+        state,
+        since,
+        kind: None,
+    };
+    let mut ended = entry("ended", "waiting", 1);
+    ended.alive = false;
+    let mut editor = entry("editor", "waiting", 1);
+    editor.terminal = None;
+    let entries = [
+        entry("done-early", "idle", 10),
+        entry("asks-late", "idle", 0),
+        entry("done-late", "idle", 0),
+        entry("asks-early", "busy", 0),
+        entry("works", "idle", 0),
+        entry("busy", "busy", 5),
+        entry("asks-no-hook", "waiting", 25),
+        ended,
+        editor,
+    ];
+    let hooks = [
+        live("asks-late", LiveState::Waiting, 30),
+        live("asks-early", LiveState::Waiting, 20),
+        live("done-late", LiveState::YourTurn, 40),
+        live("works", LiveState::Working, 50),
+        live("not-running", LiveState::Waiting, 1),
+    ];
+    assert_eq!(
+        fleet::waiting(&hooks, &entries),
+        [
+            "asks-early",
+            "asks-no-hook",
+            "asks-late",
+            "done-late",
+            "done-early"
+        ]
+    );
+    assert!(fleet::waiting(&hooks, &[]).is_empty());
+}
