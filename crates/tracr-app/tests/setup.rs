@@ -62,4 +62,12 @@ fn observed_repositories_under_approved_roots_are_inspected() {
         ]
     );
     assert!(view.plans.is_empty(), "no Claude folder approved");
+
+    // The check of the whole setup sees the same repository (T-0080).
+    let env = Reader::open(&data).unwrap().environment().unwrap();
+    let f = &env.findings[0];
+    assert_eq!(
+        (f.rule.as_str(), f.subject.as_str(), f.detail.as_deref()),
+        ("setup.reference_missing", "shop", Some("docs/rules.md"))
+    );
 }

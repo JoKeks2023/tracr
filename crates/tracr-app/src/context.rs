@@ -33,6 +33,10 @@ fn bundled() -> Windows {
         .expect("the bundled context windows parse (tested)")
 }
 
+pub(crate) fn chars_per_token() -> f64 {
+    bundled().chars_per_token
+}
+
 /// The documented window of a model; dated IDs (`…-20251001`) count as their model.
 fn documented(windows: &Windows, model: &str) -> Option<i64> {
     let name = match model.rsplit_once('-') {
