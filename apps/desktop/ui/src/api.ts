@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 export type RootKind = "provider" | "repository" | "config";
 import type { BindingConfig, BindingOp, ProjectOp, ProjectsView, SessionQuery, SessionSearch, SetupView } from "./types";
-import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, ChatPage, ChatQuery, FilesOnDisk, SessionAbout, SessionContext, SessionFiles, SessionOutcomes, SessionTrace, Limits, ProjectOverview, QuotaPrefs, HookRuns, HooksView, AutostartView, Jump, Environment, Analytics, Breakdown, CostAlertPrefs, McpView, NoticePrefs, SecretScan, Fleet, Status, TargetOption, TargetOverview } from "./types";
+import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, ChatPage, ChatQuery, FilesOnDisk, SessionAbout, SessionContext, SessionFiles, SessionOutcomes, SessionTrace, Limits, ProjectOverview, QuotaPrefs, RangePermissions, HookRuns, HooksView, AutostartView, Jump, Environment, Analytics, Breakdown, CostAlertPrefs, McpView, NoticePrefs, SecretScan, Fleet, Status, TargetOption, TargetOverview } from "./types";
 
 // The only way the window reaches tracr: its own commands (AD-12).
 export const api = {
@@ -17,6 +17,7 @@ export const api = {
   sessionChat: (sessionId: string, query: ChatQuery) => invoke<ChatPage>("session_chat", { sessionId, query }),
   sessionOutcomes: (sessionId: string) => invoke<SessionOutcomes>("session_outcomes", { sessionId }),
   sessionBreakdown: (sessionId: string) => invoke<Breakdown>("session_breakdown", { sessionId }),
+  rangePermissions: (from: string, to: string) => invoke<RangePermissions>("range_permissions", { from, to }),
   rangeBreakdown: (from: string, to: string) => invoke<Breakdown>("range_breakdown", { from, to }),
   sessionHookRuns: (sessionId: string) => invoke<HookRuns>("session_hook_runs", { sessionId }),
   sessionContext: (sessionId: string) => invoke<SessionContext>("session_context", { sessionId }),

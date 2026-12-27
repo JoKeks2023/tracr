@@ -3,6 +3,7 @@ import { api, errorText } from "../api";
 import { tildify } from "../format";
 import { lang, locale, t } from "../i18n";
 import type { EnvFinding, EnvItem, EnvOrigin, EnvSeverity, Environment, ProjectSetup, SetupView, Status } from "../types";
+import { Asked } from "./Asked";
 import { Secrets } from "./Secrets";
 import { Panel, Stat } from "./ui";
 
@@ -529,6 +530,7 @@ export function EnvironmentPage({ status, onApproved, onOpenSession, onError }: 
         )}
         {pane === "repos" && setup && <Repos setup={setup} home={home} />}
         {pane === "secrets" && <Secrets onOpenSession={onOpenSession} onError={onError} />}
+        {pane === "permissions" && <Asked />}
         {env && pane === "permissions" &&
           (["allow", "ask", "deny"] as const).map((list) => {
             const rules = env.permissions.filter((p) => p.list === list);

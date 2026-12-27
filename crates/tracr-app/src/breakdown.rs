@@ -8,7 +8,6 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use anyhow::Result;
 use rusqlite::Connection;
@@ -94,12 +93,11 @@ impl Split {
     }
 }
 
-/// How many transcripts are read at the same time.
-const READERS: usize = 4;
-
 /// The answers of a transcript by `request/message`, the identity tracr stores for a request.
-fn answers(path: &Path, into: &mut HashMap<String, Answer>) -> Result<()> {
-    transcripts::each_line(path, |line| {
+/// One that cannot be read leaves its requests not found.
+fn answers(path: &Path) -> HashMap<String, Answer> {
+    let mut into = HashMap::new();
+    let _ = transcripts::each_line(path, |line| {
         if !line.contains("\"assistant\"") || !line.contains("\"requestId\"") {
             return;
         }
@@ -109,29 +107,8 @@ fn answers(path: &Path, into: &mut HashMap<String, Answer>) -> Result<()> {
         if let (Some(r), Some(m)) = (&a.request_id, &a.message.id) {
             into.entry(format!("{r}/{m}")).or_insert(a);
         }
-    })
-}
-
-/// The answers of many transcripts. One that cannot be read leaves its requests not found.
-fn answers_of(paths: &[PathBuf]) -> HashMap<String, Answer> {
-    let next = AtomicUsize::new(0);
-    let read = || {
-        let mut found = HashMap::new();
-        while let Some(path) = paths.get(next.fetch_add(1, Ordering::Relaxed)) {
-            let _ = answers(path, &mut found);
-        }
-        found
-    };
-    std::thread::scope(|s| {
-        let readers: Vec<_> = (0..READERS.min(paths.len()))
-            .map(|_| s.spawn(read))
-            .collect();
-        let mut all = HashMap::new();
-        for r in readers {
-            all.extend(r.join().unwrap_or_default());
-        }
-        all
-    })
+    });
+    into
 }
 
 /// The requests of `sessions` that start in `[start, end)`.
@@ -158,7 +135,10 @@ pub fn breakdown(
         }
     }
     out.sessions = u32::try_from(supported.len()).unwrap_or(u32::MAX);
-    let answers = answers_of(&paths);
+    let mut found = HashMap::new();
+    for f in transcripts::read_all(&paths, answers) {
+        found.extend(f);
+    }
     let mut stmt = derived.prepare(
         "SELECT u.dedup_identity, c.amount_nano, COALESCE(c.status = 'priced', 0) FROM usage_record u
          LEFT JOIN cost_estimate c ON c.usage_id = u.id AND c.pricing_revision = ?2
@@ -172,7 +152,7 @@ pub fn breakdown(
             let (identity, nano): (Option<String>, Option<i64>) = (r.get(0)?, r.get(1)?);
             let complete: bool = r.get(2)?;
             out.requests += 1;
-            let Some(a) = identity.and_then(|i| answers.get(&i)) else {
+            let Some(a) = identity.and_then(|i| found.get(&i)) else {
                 out.not_found += 1;
                 continue;
             };
