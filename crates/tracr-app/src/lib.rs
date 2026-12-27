@@ -905,12 +905,26 @@ impl Reader {
 
     /// Cost per day and model, cache health and a what-if over a range of days (estimates).
     pub fn analytics(&self, from: &str, to: &str) -> Result<analytics::Analytics> {
+        self.project_analytics(from, to, None)
+    }
+
+    /// The same for one project (its key on the projects page).
+    pub fn project_analytics(
+        &self,
+        from: &str,
+        to: &str,
+        project: Option<&str>,
+    ) -> Result<analytics::Analytics> {
         analytics::analytics(
             &self.derived()?,
             &self.reporting_zone()?,
             from,
             to,
-            quota::load_prefs(&self.data_dir).show_automated,
+            &analytics::Scope {
+                show_automated: quota::load_prefs(&self.data_dir).show_automated,
+                project,
+                config: &projects::read_config(&self.conn)?,
+            },
         )
     }
 
@@ -1003,9 +1017,19 @@ impl Reader {
         )
     }
 
-    /// The same for all sessions of a range of days (T-0071). Reads all their transcripts.
-    pub fn range_breakdown(&self, from: &str, to: &str) -> Result<breakdown::Breakdown> {
-        let list = self.sessions(from, to)?.sessions;
+    /// The same for all sessions of a range of days (T-0071), or those of one
+    /// project (its key on the projects page). Reads all their transcripts.
+    pub fn range_breakdown(
+        &self,
+        from: &str,
+        to: &str,
+        project: Option<&str>,
+    ) -> Result<breakdown::Breakdown> {
+        let mut list = self.sessions(from, to)?.sessions;
+        if let Some(key) = project {
+            let config = projects::read_config(&self.conn)?;
+            list.retain(|s| projects::entry_of_session(s, &config).key == key);
+        }
         let ids: Vec<String> = list.into_iter().map(|s| s.session_id).collect();
         breakdown::breakdown(
             &self.conn,
