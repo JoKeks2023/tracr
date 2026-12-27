@@ -4,7 +4,7 @@ import { tildify } from "../format";
 import { locale, t } from "../i18n";
 import { RootsPicker } from "../RootsPicker";
 import { targetName } from "../SessionSheet";
-import type { AutostartView, BindingConfig, BindingOp, BindingSubject, CostAlertPrefs, HooksView, JumpShortcut, Limits, NoticePrefs, ProjectOp, ProjectsView, Status, TargetOption } from "../types";
+import type { AutostartView, BindingConfig, BindingOp, BindingSubject, CostAlertPrefs, HooksView, JumpShortcut, Limits, McpView, NoticePrefs, ProjectOp, ProjectsView, Status, TargetOption } from "../types";
 import { useQuotaPrefs } from "./quota";
 import { Panel } from "./ui";
 
@@ -345,6 +345,38 @@ function CostAlerts({ onChanged }: { onChanged: (text: string, error?: boolean) 
   );
 }
 
+/** Whether Claude may ask tracr over MCP, and how Claude Code gets to know tracr. */
+function ClaudeAsks({ onChanged }: { onChanged: (text: string, error?: boolean) => void }) {
+  const [v, setV] = useState<McpView | null>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    void api.mcpState().then(setV).catch((e) => onChanged(errorText(e), true));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!v) return null;
+  // Shown only once it is saved: this switch decides what leaves the Mac.
+  const set = (enabled: boolean) => void api.mcpSet(enabled).then(() => setV({ ...v, enabled })).catch((e) => onChanged(errorText(e), true));
+  const copy = () =>
+    void navigator.clipboard?.writeText(v.register ?? "").then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    });
+  return (
+    <Panel title={t("mcpTitle")}>
+      <Row label={t("mcpAllow")} note={t("mcpNote")}>
+        <div className="seg" role="group" aria-label={t("mcpAllow")}>
+          <button aria-pressed={v.enabled} onClick={() => set(true)}>{t("on")}</button>
+          <button aria-pressed={!v.enabled} onClick={() => set(false)}>{t("off")}</button>
+        </div>
+      </Row>
+      {v.enabled && (
+        <Row label={t("mcpRegister")} note={v.register ? t("mcpRegisterNote") : t("mcpNoTool")}>
+          <button className="btn s" disabled={!v.register} title={v.register ?? undefined} onClick={copy}>{copied ? t("copied") : t("mcpCopy")}</button>
+        </Row>
+      )}
+    </Panel>
+  );
+}
+
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
 /** When tracr keeps quiet: sound, quiet hours, muted projects. */
@@ -646,6 +678,7 @@ export function Settings({
                 </div>
               </Row>
             </Panel>
+            <ClaudeAsks onChanged={onChanged} />
             <Panel title={t("data")}>
               <Row label={t("location")}><span className="mono path">{status.data_dir ? tildify(status.data_dir, status.home) : "–"}</span></Row>
               <Row label={t("ledger")}><span>{status.ledger_present ? t("ledgerPresent") : t("ledgerMissing")}</span></Row>

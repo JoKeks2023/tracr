@@ -744,6 +744,11 @@ export interface NoticePrefs {
   /** `key` as in ProjectEntry. */
   muted: { key: string; label: string }[];
 }
+/** Whether Claude may ask tracr; `register` is null when the command line tool is missing. */
+export interface McpView {
+  enabled: boolean;
+  register: string | null;
+}
 /** The system-wide shortcut to the session that waits for you. */
 export type JumpShortcut = "off" | "ctrl_alt_j" | "ctrl_alt_t" | "ctrl_alt_cmd_j";
 

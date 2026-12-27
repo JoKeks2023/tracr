@@ -24,6 +24,7 @@ pub mod jobs;
 pub mod latest;
 pub mod limits;
 pub mod manual;
+pub mod mcp;
 pub mod notices;
 pub mod outcomes;
 pub mod pricing;

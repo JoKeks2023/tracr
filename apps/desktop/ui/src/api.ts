@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 export type RootKind = "provider" | "repository" | "config";
 import type { BindingConfig, BindingOp, ProjectOp, ProjectsView, SessionQuery, SessionSearch, SetupView } from "./types";
-import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, ChatPage, ChatQuery, FilesOnDisk, SessionAbout, SessionContext, SessionFiles, SessionOutcomes, SessionTrace, Limits, ProjectOverview, QuotaPrefs, HooksView, AutostartView, Jump, Environment, Analytics, CostAlertPrefs, NoticePrefs, Fleet, Status, TargetOption, TargetOverview } from "./types";
+import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, ChatPage, ChatQuery, FilesOnDisk, SessionAbout, SessionContext, SessionFiles, SessionOutcomes, SessionTrace, Limits, ProjectOverview, QuotaPrefs, HooksView, AutostartView, Jump, Environment, Analytics, CostAlertPrefs, McpView, NoticePrefs, Fleet, Status, TargetOption, TargetOverview } from "./types";
 
 // The only way the window reaches tracr: its own commands (AD-12).
 export const api = {
@@ -47,6 +47,8 @@ export const api = {
   setCostAlerts: (prefs: CostAlertPrefs) => invoke<void>("set_cost_alerts", { prefs }),
   getNoticePrefs: () => invoke<NoticePrefs>("get_notice_prefs"),
   setNoticePrefs: (prefs: NoticePrefs) => invoke<void>("set_notice_prefs", { prefs }),
+  mcpState: () => invoke<McpView>("mcp_state"),
+  mcpSet: (enabled: boolean) => invoke<void>("mcp_set", { enabled }),
   getQuotaPrefs: () => invoke<QuotaPrefs>("get_quota_prefs"),
   setQuotaPrefs: (prefs: QuotaPrefs) => invoke<void>("set_quota_prefs", { prefs }),
   refresh: () => invoke<Refreshed>("refresh"),

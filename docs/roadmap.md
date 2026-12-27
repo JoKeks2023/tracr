@@ -38,7 +38,7 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 | Mute a project, quiet hours, sound | done, [T-0063](tasks/T-0063_quiet-notices/04_impl_report.md) |
 | Background jobs | done for Claude Code, [T-0065](tasks/T-0065_background-jobs/04_impl_report.md) |
 | Task lists | missing; no example to build against yet |
-| Read-only MCP server, off by default: ask Claude about time, sessions and cost | missing |
+| Read-only MCP server, off by default: ask Claude about time, sessions and cost | done, [T-0066](tasks/T-0066_mcp-server/04_impl_report.md) |
 
 ## Stage 3: understand usage
 | Item | Today |
