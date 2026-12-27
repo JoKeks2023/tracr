@@ -800,6 +800,22 @@ async fn fleet_state(ctx: tauri::State<'_, Ctx>) -> Result<tracr_app::fleet::Fle
         .map_err(err)
 }
 
+/// Brings the terminal tab of a running session to the front. The first time
+/// macOS asks whether tracr may control the terminal app, so this can take a while.
+#[tauri::command]
+async fn show_terminal(
+    ctx: tauri::State<'_, Ctx>,
+    native_session_id: String,
+) -> Result<tracr_app::terminal::Jump, String> {
+    let dir = ctx.dir()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        Reader::open(&dir).and_then(|r| r.show_terminal(&native_session_id))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(err)
+}
+
 #[tauri::command]
 async fn sessions(
     ctx: tauri::State<'_, Ctx>,
@@ -1711,6 +1727,7 @@ fn main() {
             day_agents,
             sessions,
             fleet_state,
+            show_terminal,
             environment,
             project_setup,
             get_cost_alerts,

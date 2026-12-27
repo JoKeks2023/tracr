@@ -31,7 +31,8 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 ## Stage 2: react while it runs
 | Item | Today |
 |---|---|
-| Jump to the terminal tab of a session (Ghostty, iTerm2, Terminal), also from a notice and by a system-wide shortcut | copies the resume command |
+| Jump to the terminal tab of a session (Ghostty, iTerm2, Terminal) | done for Claude Code, [T-0060](tasks/T-0060_jump-to-terminal/04_impl_report.md); iTerm2 and Ghostty not tried |
+| The same jump from a notice and by a system-wide shortcut | missing |
 | Wait timer, time in state, last tool call and "bypass" mark on the cards | in part |
 | Budget per agent, 24-hour activity | missing |
 | Mute a project, quiet hours, sound | missing |

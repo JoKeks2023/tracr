@@ -89,7 +89,7 @@ for T in $TARGETS; do
   mkdir -p "$X/Products/Applications" && ditto -x -k "$W/in/tracr-$T.app.zip" "$X/Products/Applications"
   # 2. Sign inside out: the embedded CLI, then the app. Hardened runtime, timestamp.
   codesign --force --options runtime --timestamp -s "$APP_ID" "$A/Contents/MacOS/tracr"
-  codesign --force --options runtime --timestamp -s "$APP_ID" "$A"
+  codesign --force --options runtime --timestamp --entitlements packaging/macos/tracr.entitlements -s "$APP_ID" "$A"
   codesign --verify --deep --strict "$A"
   # 3. Send the app to Apple's notary service with the Xcode account.
   archive_info "$A" > "$X/Info.plist"
@@ -108,6 +108,9 @@ for T in $TARGETS; do
   A="$W/$T/notarized/tracr.app"
   codesign --verify --deep --strict "$A"
   xcrun stapler validate "$A" | tail -1
+  # Without this entitlement macOS refuses the jump to a terminal tab without asking the user.
+  codesign -d --entitlements - --xml "$A" 2>/dev/null | grep -q com.apple.security.automation.apple-events \
+    || { echo "$T: the notarized app lost its entitlement"; exit 1; }
   # The DMG with the same window layout as tauri.conf.json (bundle.macOS.dmg).
   D="$N/tracr-$V-${SUFFIX[$T]}.dmg"
   mkdir -p "$W/$T/src" && ditto "$A" "$W/$T/src/tracr.app"

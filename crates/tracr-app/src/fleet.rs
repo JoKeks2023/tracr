@@ -10,7 +10,6 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use anyhow::Result;
 use rusqlite::Connection;
@@ -19,6 +18,7 @@ use serde_json::Value;
 
 use crate::day::AUTOMATED_MODELS;
 use crate::pricing::bundled;
+use crate::terminal::{self, Jump, Processes, TerminalApp};
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct RegistryEntry {
@@ -37,6 +37,8 @@ pub struct RegistryEntry {
     pub version: Option<String>,
     /// `interactive` or another kind (a background job).
     pub kind: Option<String>,
+    /// The terminal app whose tab it runs in, when tracr can bring that tab to the front.
+    pub terminal: Option<TerminalApp>,
 }
 
 fn int(v: &Value, k: &str) -> Option<i64> {
@@ -45,19 +47,6 @@ fn int(v: &Value, k: &str) -> Option<i64> {
 
 fn text(v: &Value, k: &str) -> Option<String> {
     v.get(k).and_then(Value::as_str).map(str::to_owned)
-}
-
-/// Which of these process ids are alive. One `ps` per id: a single invalid id makes `ps` refuse the whole list.
-fn alive_pids(pids: &[i64]) -> Vec<i64> {
-    pids.iter()
-        .copied()
-        .filter(|pid| {
-            Command::new("ps")
-                .args(["-p", &pid.to_string(), "-o", "pid="])
-                .output()
-                .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim() == pid.to_string())
-        })
-        .collect()
 }
 
 /// The registry entries under the approved Claude Code home folders, newest first.
@@ -93,15 +82,30 @@ pub fn registry(config_roots: &[PathBuf]) -> Vec<RegistryEntry> {
                 cwd: text(&v, "cwd"),
                 version: text(&v, "version"),
                 kind: text(&v, "kind"),
+                terminal: None,
             });
         }
     }
-    let alive = alive_pids(&out.iter().filter_map(|e| e.pid).collect::<Vec<_>>());
-    for e in &mut out {
-        e.alive = e.pid.is_some_and(|p| alive.contains(&p));
+    if !out.is_empty() {
+        let running = Processes::now();
+        for e in &mut out {
+            e.alive = e.pid.is_some_and(|p| running.alive(p));
+            e.terminal = e.pid.and_then(|p| running.place(p)).map(|p| p.app);
+        }
     }
     out.sort_by_key(|e| std::cmp::Reverse(e.status_since.or(e.started_at)));
     out
+}
+
+/// Brings the terminal tab of a running session to the front. Reads the
+/// registry again: the tab may have been closed since the window drew its button.
+pub fn show_terminal(config_roots: &[PathBuf], native_session_id: &str) -> Result<Jump> {
+    let running = Processes::now();
+    registry(config_roots)
+        .iter()
+        .filter(|e| e.native_session_id == native_session_id)
+        .find_map(|e| running.place(e.pid?))
+        .map_or(Ok(Jump::NotFound), |place| terminal::show(&place))
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]

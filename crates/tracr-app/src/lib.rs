@@ -32,6 +32,7 @@ pub mod runtime;
 pub mod search;
 pub mod setup;
 pub mod targets;
+pub mod terminal;
 pub mod trace;
 mod transcripts;
 
@@ -777,16 +778,24 @@ impl Reader {
         Ok(list)
     }
 
-    /// Running sessions (Claude Code's registry, from the approved home folder) with spend of the last hour and cache life.
-    pub fn fleet(&self, now: i64) -> Result<fleet::Fleet> {
-        let roots: Vec<PathBuf> = self
+    fn config_paths(&self) -> Result<Vec<PathBuf>> {
+        Ok(self
             .config_roots()?
             .into_iter()
             .map(PathBuf::from)
-            .collect();
+            .collect())
+    }
+
+    /// Brings the terminal tab of a running session to the front.
+    pub fn show_terminal(&self, native_session_id: &str) -> Result<terminal::Jump> {
+        fleet::show_terminal(&self.config_paths()?, native_session_id)
+    }
+
+    /// Running sessions (Claude Code's registry, from the approved home folder) with spend of the last hour and cache life.
+    pub fn fleet(&self, now: i64) -> Result<fleet::Fleet> {
         fleet::fleet(
             &self.derived()?,
-            &roots,
+            &self.config_paths()?,
             now,
             quota::load_prefs(&self.data_dir).show_automated,
         )

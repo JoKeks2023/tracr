@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 export type RootKind = "provider" | "repository" | "config";
 import type { BindingConfig, BindingOp, ProjectOp, ProjectsView, SessionQuery, SessionSearch, SetupView } from "./types";
-import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, ChatPage, ChatQuery, FilesOnDisk, SessionAbout, SessionContext, SessionFiles, SessionOutcomes, SessionTrace, Limits, ProjectOverview, QuotaPrefs, HooksView, AutostartView, Environment, Analytics, CostAlertPrefs, Fleet, Status, TargetOption, TargetOverview } from "./types";
+import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, ChatPage, ChatQuery, FilesOnDisk, SessionAbout, SessionContext, SessionFiles, SessionOutcomes, SessionTrace, Limits, ProjectOverview, QuotaPrefs, HooksView, AutostartView, Jump, Environment, Analytics, CostAlertPrefs, Fleet, Status, TargetOption, TargetOverview } from "./types";
 
 // The only way the window reaches tracr: its own commands (AD-12).
 export const api = {
@@ -31,6 +31,8 @@ export const api = {
   targetOverview: (from: string, to: string) => invoke<TargetOverview>("target_overview", { from, to }),
   /** Running Claude Code sessions (registry of the approved home), spend of the last hour, cache life. */
   fleetState: () => invoke<Fleet>("fleet_state"),
+  /** Brings the terminal tab of a running session to the front. */
+  showTerminal: (nativeSessionId: string) => invoke<Jump>("show_terminal", { nativeSessionId }),
   autostartState: () => invoke<AutostartView>("autostart_state"),
   /** Open tracr at login (a LaunchAgent in your own Library folder) or stop doing so. */
   autostartSet: (on: boolean) => invoke<void>("autostart_set", { on }),

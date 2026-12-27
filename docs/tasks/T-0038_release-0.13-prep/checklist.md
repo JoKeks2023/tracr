@@ -6,10 +6,10 @@
 
 ## 0. Before the version change
 
-- [ ] Joris approves the release and its scope.
+- [x] Joris approves the release and its scope.
 - [x] `t-0034-followups` is merged, and no line in the [release notes](release-notes-draft.md) is pending.
-- [ ] CI on `main` is green (on 2026-12-22 `ci` was queued and `codeql` running for `95b1066`).
-- [ ] One `release-build` run with the current dependencies. The last run was on 2026-11-12 (#45). Since then tauri went to 2.13, and pull requests run this workflow only if they change it or `packaging/macos/`. It can be started by hand (`workflow_dispatch`).
+- [x] CI on `main` is green (on 2026-12-22 `ci` was queued and `codeql` running for `95b1066`).
+- [x] One `release-build` run with the current dependencies. The last run was on 2026-11-12 (#45). Since then tauri went to 2.13, and pull requests run this workflow only if they change it or `packaging/macos/`. It can be started by hand (`workflow_dispatch`).
 - [x] `site/.wrangler/cache/wrangler-account.json` is no longer tracked (`1e4afd4`). The Cloudflare account ID stays in the public history.
 - [ ] The checks by a person below.
 
@@ -38,15 +38,15 @@ Change `0.12.0` to `0.13.0`:
 
 - [x] `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && pnpm --dir apps/desktop typecheck` (2026-12-25, 278 tests)
 - [x] Personal data check on the tracked files: `.github/scripts/check-personal-data.sh` plus a search for names, IDs and private project names. Clean on 2026-12-25. The binaries of a local 0.13.0 build with remapped paths have no hits either; the released binaries are checked again by `sign-release.sh`.
-- [ ] Commit, merge to `main`.
+- [x] Commit, merge to `main`.
 
 ## 2. Build, sign, publish
 
-- [ ] `git tag -a v0.13.0 -m "tracr 0.13.0" && git push origin v0.13.0` (starts `release-build`)
-- [ ] `gh run watch …`, then `packaging/macos/sign-release.sh 0.13.0`
-- [ ] Read its output: "Notarized Developer ID" for every file, version 0.13.0, personal-data counts 0.
+- [x] `git tag -a v0.13.0 -m "tracr 0.13.0" && git push origin v0.13.0` (starts `release-build`)
+- [x] `gh run watch …`, then `packaging/macos/sign-release.sh 0.13.0`
+- [x] Read its output: "Notarized Developer ID" for every file, version 0.13.0, personal-data counts 0.
 - [ ] Open one DMG in Finder and start the app from it.
-- [ ] `gh release create v0.13.0 dist/tracr-0.13.0* --prerelease --generate-notes --title "tracr 0.13.0"`, with the release notes above the generated list. Name the files by version: `dist/*.dmg` from release.md also matches files left over from an earlier release.
+- [x] `gh release create v0.13.0 dist/tracr-0.13.0* --prerelease --generate-notes --title "tracr 0.13.0"`, with the release notes above the generated list. Name the files by version: `dist/*.dmg` from release.md also matches files left over from an earlier release.
 
 ## 3. After the upload
 
@@ -64,8 +64,8 @@ Values come from the output of `sign-release.sh`.
 | `README.md` | 128–131 | download sizes |
 | `README.md` | 177 | remove "New since 0.12.0, not in a release yet" |
 
-- [ ] Homebrew (`JoKeks2023/homebrew-tracr`): `Casks/tracr.rb` version and checksum; `Formula/tracr-cli.rb` version, checksum **and URL**. The formula's URL is fixed to `v0.10.1/tracr-0.10.0-…` and answers 404 (checked 2026-12-22), so `brew install tracr-cli` is broken today. This can be fixed before 0.13.
-- [ ] Website: `npx wrangler deploy` in `site/`, then check the five download links.
+- [x] Homebrew (`JoKeks2023/homebrew-tracr`): `Casks/tracr.rb` version and checksum; `Formula/tracr-cli.rb` version, checksum **and URL**. The formula's URL is fixed to `v0.10.1/tracr-0.10.0-…` and answers 404 (checked 2026-12-22), so `brew install tracr-cli` is broken today. This can be fixed before 0.13.
+- [x] Website: `npx wrangler deploy` in `site/`, then check the five download links.
 - [ ] Optional: the site's status rows S3 and S4 are out of date in the same way the README's were. `docs/images/tracr-day.png` (2026-10-25) shows the interface from before 0.10.
 - [ ] `brew update && brew upgrade --cask tracr`, `tracr --version`, `spctl --assess --type execute -v /Applications/tracr.app`
 

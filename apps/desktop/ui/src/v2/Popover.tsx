@@ -14,6 +14,13 @@ const POLL_MS = 5_000;
 
 const go = (action: string) => void invoke("popover_go", { action }).catch(() => {});
 
+/** To the session's terminal tab; when that fails, to the session in tracr. */
+const toTerminal = (s: { native_session_id: string; session_id: string }) =>
+  void api
+    .showTerminal(s.native_session_id)
+    .then((j) => go(j === "done" ? "hide" : `session:${s.session_id}`))
+    .catch(() => go(`session:${s.session_id}`));
+
 /** The tightest window of each provider first, its other windows after it. */
 function byProvider(windows: LimitWindow[]): LimitWindow[][] {
   const m = new Map<string, LimitWindow[]>();
@@ -246,7 +253,8 @@ export function Popover() {
                 const l = live.get(s.native_session_id)!;
                 const st = stat.get(s.native_session_id);
                 return (
-                  <button key={s.session_id} className="pv-row pv-sess" onClick={() => go(`session:${s.session_id}`)}>
+                  <div key={s.session_id} className="pv-pair">
+                  <button className="pv-row pv-sess" onClick={() => go(`session:${s.session_id}`)}>
                     <span className="pv-dot wait" aria-hidden="true" />
                     <span className="pv-main">
                       <span className="pv-l1"><b>{sessionName(s)}</b><span className="mono">{ago(l.since, now)}</span></span>
@@ -256,6 +264,12 @@ export function Popover() {
                       </span>
                     </span>
                   </button>
+                  {reg.get(s.native_session_id)?.terminal && (
+                    <button className="pv-icon" onClick={() => toTerminal(s)} title={t("toTerminal")} aria-label={`${t("toTerminal")}: ${sessionName(s)}`}>
+                      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5 6.5 8 3 11.5M8.5 12H13" /></svg>
+                    </button>
+                  )}
+                  </div>
                 );
               })}
             </Section>

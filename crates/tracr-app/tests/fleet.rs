@@ -63,6 +63,12 @@ fn the_registry_is_read_without_opening_key_files_and_the_alive_check_works() {
         .find(|e| e.native_session_id == "s-dead")
         .unwrap();
     assert!(!dead.alive);
+    assert_eq!(dead.terminal, None);
+    assert_eq!(
+        fleet::show_terminal(&[dir.path().to_path_buf()], "s-dead").unwrap(),
+        tracr_app::terminal::Jump::NotFound,
+        "an ended session has no tab"
+    );
     assert_eq!(
         entries[0].native_session_id, "s-live",
         "newest state change first"
