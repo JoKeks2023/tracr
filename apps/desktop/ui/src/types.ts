@@ -622,10 +622,15 @@ export interface SessionContext {
 export type Outcome = "failed" | "blocked" | "refused";
 
 /** Tool calls that did not go through; read on demand, never stored. */
+export type Decider = "you" | "auto_check" | "rule" | "safety" | "hook" | "mode" | "other";
 export interface SessionOutcomes {
   session_id: string;
   supported: boolean;
   calls: { call: string; agent: string | null; outcome: Outcome }[];
+  /** Who let calls through and who stopped them; empty when the session does not record it. */
+  decisions: { by: Decider; allowed: number; stopped: number }[];
+  /** `category`: what the automatic check saw, as its fixed word. */
+  stopped: { call: string; by: Decider; category: string | null }[];
   unreadable: number;
 }
 

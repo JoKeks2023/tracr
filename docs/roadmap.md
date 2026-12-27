@@ -43,7 +43,7 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 ## Stage 3: understand usage
 | Item | Today |
 |---|---|
-| Permissions: what was allowed, blocked or refused, and why | missing |
+| Permissions: what was allowed, blocked or refused, and why | done per session for Claude Code, [T-0067](tasks/T-0067_permissions/04_impl_report.md) |
 | Cost by effort, skill, MCP tool and subagent type | missing |
 | Model fallbacks | missing |
 | Insights from `/insights` (outcome, friction) | missing |

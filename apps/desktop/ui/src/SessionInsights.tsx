@@ -426,6 +426,53 @@ function Share({ n, of }: { n: number; of: number }) {
   return <td className="r mono">{n === 0 ? "—" : `${n} · ${share(n, of)}`}</td>;
 }
 
+const DECIDER = { you: "permYou", auto_check: "permAutoCheck", rule: "permRule", safety: "permSafety", hook: "permHook", mode: "permMode", other: "permOther" } as const;
+
+/** Who let the calls of a session through, who stopped them, and what was stopped. */
+function Permissions({ trace, outcomes }: { trace: SessionTrace; outcomes: SessionOutcomes }) {
+  const names = new Map(trace.tools.map((x) => [x.call, x.name]));
+  return (
+    <>
+      <h3>{t("permTitle")}</h3>
+      <table className="data tools-table">
+        <thead>
+          <tr>
+            <th>{t("permBy")}</th>
+            <th className="r">{t("permAllowed")}</th>
+            <th className="r">{t("permStopped")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {outcomes.decisions.map((d) => (
+            <tr key={d.by}>
+              <td>{t(DECIDER[d.by])}</td>
+              <td className="r mono">{d.allowed}</td>
+              <td className="r mono">{d.stopped}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="note">{t("permNote")}</p>
+      {outcomes.stopped.length > 0 && (
+        <>
+          <h3>{t("permStoppedTitle")}</h3>
+          <table className="data tools-table">
+            <tbody>
+              {outcomes.stopped.map((x) => (
+                <tr key={x.call}>
+                  <td className="mono">{names.get(x.call) ?? "–"}</td>
+                  <td>{t(DECIDER[x.by])}</td>
+                  <td>{x.category?.replace(/_/g, " ")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </>
+  );
+}
+
 export function ToolsView({ trace, outcomes }: { trace: SessionTrace; outcomes: SessionOutcomes | null }) {
   const bad = byCall(outcomes);
   const count = (name: string, kind: string, out: (o: Outcome) => boolean) =>
@@ -465,6 +512,7 @@ export function ToolsView({ trace, outcomes }: { trace: SessionTrace; outcomes: 
         </tbody>
       </table>
       <p className="note">{t(bad ? "toolsNote" : outcomes?.supported === false ? "outUnsupported" : "toolsNoteNone")}</p>
+      {outcomes && outcomes.decisions.length > 0 && <Permissions trace={trace} outcomes={outcomes} />}
     </div>
   );
 }
