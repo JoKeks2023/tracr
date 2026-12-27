@@ -25,6 +25,8 @@ pub struct NoticePrefs {
     pub quiet_from: u8,
     pub quiet_to: u8,
     pub muted: Vec<Muted>,
+    /// Tell when a key turns up in a running session (T-0074).
+    pub keys: bool,
 }
 
 impl Default for NoticePrefs {
@@ -35,6 +37,7 @@ impl Default for NoticePrefs {
             quiet_from: 22,
             quiet_to: 8,
             muted: Vec::new(),
+            keys: false,
         }
     }
 }

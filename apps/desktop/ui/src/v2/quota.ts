@@ -14,12 +14,13 @@ export interface Prefs {
   showAutomated: boolean;
   jumpShortcut: JumpShortcut;
   appearance: Appearance;
+  plainIcon: boolean;
 }
 
-const DEFAULTS: Prefs = { remaining: false, paceAware: true, menuBar: true, notify: true, rings: false, notifyWaiting: true, notifyFinished: true, showAutomated: false, jumpShortcut: "off", appearance: "system" };
+const DEFAULTS: Prefs = { remaining: false, paceAware: true, menuBar: true, notify: true, rings: false, notifyWaiting: true, notifyFinished: true, showAutomated: false, jumpShortcut: "off", appearance: "system", plainIcon: false };
 
-const fromBackend = (p: QuotaPrefs): Prefs => ({ remaining: p.remaining, paceAware: p.pace_aware, menuBar: p.menu_bar, notify: p.notify, rings: p.rings, notifyWaiting: p.notify_waiting, notifyFinished: p.notify_finished, showAutomated: p.show_automated, jumpShortcut: p.jump_shortcut, appearance: p.appearance });
-const toBackend = (p: Prefs): QuotaPrefs => ({ remaining: p.remaining, pace_aware: p.paceAware, menu_bar: p.menuBar, notify: p.notify, rings: p.rings, notify_waiting: p.notifyWaiting, notify_finished: p.notifyFinished, show_automated: p.showAutomated, jump_shortcut: p.jumpShortcut, appearance: p.appearance });
+const fromBackend = (p: QuotaPrefs): Prefs => ({ remaining: p.remaining, paceAware: p.pace_aware, menuBar: p.menu_bar, notify: p.notify, rings: p.rings, notifyWaiting: p.notify_waiting, notifyFinished: p.notify_finished, showAutomated: p.show_automated, jumpShortcut: p.jump_shortcut, appearance: p.appearance, plainIcon: p.plain_icon });
+const toBackend = (p: Prefs): QuotaPrefs => ({ remaining: p.remaining, pace_aware: p.paceAware, menu_bar: p.menuBar, notify: p.notify, rings: p.rings, notify_waiting: p.notifyWaiting, notify_finished: p.notifyFinished, show_automated: p.showAutomated, jump_shortcut: p.jumpShortcut, appearance: p.appearance, plain_icon: p.plainIcon });
 
 const Ctx = createContext<{ prefs: Prefs; set: (p: Partial<Prefs>) => void; trySet: (p: Partial<Prefs>) => Promise<void> }>({ prefs: DEFAULTS, set: () => {}, trySet: async () => {} });
 

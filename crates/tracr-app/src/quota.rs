@@ -76,6 +76,8 @@ pub struct QuotaPrefs {
     /// Go to the terminal of the session that waits, from anywhere.
     pub jump_shortcut: JumpShortcut,
     pub appearance: Appearance,
+    /// The menu bar icon in the colour of the menu bar's other icons.
+    pub plain_icon: bool,
 }
 
 impl Default for QuotaPrefs {
@@ -91,6 +93,7 @@ impl Default for QuotaPrefs {
             show_automated: false,
             jump_shortcut: JumpShortcut::Off,
             appearance: Appearance::System,
+            plain_icon: false,
         }
     }
 }

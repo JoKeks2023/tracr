@@ -22,6 +22,16 @@ pub fn init(app: &tauri::AppHandle, ask: bool) {
 /// earlier one, and a click leads to the session. In the quiet hours nothing is
 /// shown, nor for a session of a muted project; nothing is made up for later.
 pub fn show(app: &tauri::AppHandle, title: &str, body: &str, session: Option<&str>) {
+    notify(app, title, body, session, None);
+}
+
+fn notify(
+    app: &tauri::AppHandle,
+    title: &str,
+    body: &str,
+    session: Option<&str>,
+    kept: Option<u64>,
+) {
     let dir = app.state::<crate::Ctx>().dir();
     let prefs = dir.as_deref().map(notices::load).unwrap_or_default();
     let muted = || {
@@ -37,10 +47,17 @@ pub fn show(app: &tauri::AppHandle, title: &str, body: &str, session: Option<&st
     }
     #[cfg(target_os = "macos")]
     if mac::bundled() {
-        return mac::show(title, body, session, prefs.sound);
+        return mac::show(title, body, session, kept, prefs.sound);
     }
-    let _ = session;
+    let _ = (session, kept);
     let _ = app.notification().builder().title(title).body(body).show();
+}
+
+/// As [`show`], but it stays when the session goes on.
+pub fn show_kept(app: &tauri::AppHandle, title: &str, body: &str, session: Option<&str>) {
+    static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    notify(app, title, body, session, Some(n));
 }
 
 /// Takes back the notice of a session that no longer waits.
@@ -112,7 +129,8 @@ mod mac {
                     == unsafe { UNNotificationDefaultActionIdentifier };
                 if clicked {
                     let id = response.notification().request().identifier().to_string();
-                    crate::notice_clicked(self.ivars(), id.strip_prefix(SESSION));
+                    let session = id.strip_prefix(SESSION).and_then(|s| s.split('#').next());
+                    crate::notice_clicked(self.ivars(), session);
                 }
                 done.call(());
             }
@@ -135,10 +153,14 @@ mod mac {
         }
     }
 
-    pub fn show(title: &str, body: &str, session: Option<&str>, sound: bool) {
+    pub fn show(title: &str, body: &str, session: Option<&str>, kept: Option<u64>, sound: bool) {
         static COUNT: AtomicU64 = AtomicU64::new(0);
         let id = match session {
-            Some(s) => format!("{SESSION}{s}"),
+            Some(s) => match kept {
+                // An identifier of its own: nothing replaces it or takes it back.
+                Some(n) => format!("{SESSION}{s}#{}-{n}", crate::now_ms()),
+                None => format!("{SESSION}{s}"),
+            },
             None => format!(
                 "tracr:{}:{}",
                 crate::now_ms(),

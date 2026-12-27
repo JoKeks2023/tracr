@@ -825,6 +825,7 @@ export interface QuotaPrefs {
   show_automated: boolean;
   jump_shortcut: JumpShortcut;
   appearance: Appearance;
+  plain_icon: boolean;
 }
 /** Sound, quiet hours (full hours of this Mac's clock) and muted projects of the notices. */
 export interface NoticePrefs {
@@ -834,6 +835,8 @@ export interface NoticePrefs {
   quiet_to: number;
   /** `key` as in ProjectEntry. */
   muted: { key: string; label: string }[];
+  /** Tell when a key turns up in a running session. */
+  keys: boolean;
 }
 /** Whether Claude may ask tracr; `register` is null when the command line tool is missing. */
 export interface McpView {

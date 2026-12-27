@@ -143,6 +143,7 @@ fn prefs_round_trip_and_unknown_files_fall_back_to_defaults() {
         show_automated: true,
         jump_shortcut: JumpShortcut::CtrlAltJ,
         appearance: Appearance::Dark,
+        plain_icon: true,
     };
     tracr_app::quota::save_prefs(dir.path(), &p).unwrap();
     assert_eq!(tracr_app::quota::load_prefs(dir.path()), p);

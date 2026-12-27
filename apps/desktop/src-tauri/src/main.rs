@@ -26,6 +26,7 @@ use tracr_app::runtime::{Refreshed, Runtime, RuntimeStatus};
 use tracr_app::terminal::Jump;
 use tracr_app::{App, Reader, RootKind, SystemClock, default_data_dir, proposed_provider_roots};
 
+mod mark;
 mod notice;
 
 const CLIENT: &str = "tracr-desktop";
@@ -727,11 +728,25 @@ async fn set_quota_prefs(
         return Err(e);
     }
     quota::save_prefs(&dir, &prefs).map_err(err)?;
+    if old.plain_icon != prefs.plain_icon {
+        set_tray_icon(&app, prefs.plain_icon);
+    }
     if old.appearance != prefs.appearance {
         set_appearance(&app, prefs.appearance);
     }
     quota_tick(&app, None); // show the change at once
     Ok(())
+}
+
+fn set_tray_icon(app: &tauri::AppHandle, plain: bool) {
+    let Some(tray) = app.tray_by_id("tracr") else {
+        return;
+    };
+    let _ = if plain {
+        tray.set_icon_templated(Some(mark::icon()))
+    } else {
+        tray.set_icon(app.default_window_icon().cloned())
+    };
 }
 
 /// For the whole app: the pages follow it like a change of the system, and so
@@ -1396,6 +1411,57 @@ fn hook_tick(app: &tauri::AppHandle, last_seen: &mut i64) {
     *last_seen = newest.max(*last_seen);
 }
 
+/// Tells when a key or token turns up in a running session, if that is switched on.
+fn key_tick(app: &tauri::AppHandle, watch: &mut tracr_app::secrets::Watch) {
+    use tracr_app::secrets::{Rule, Watch};
+    let Ok(dir) = app.state::<Ctx>().dir() else {
+        return;
+    };
+    if !tracr_app::notices::load(&dir).keys {
+        *watch = Watch::default(); // switched on again, it starts from there
+        return;
+    }
+    let Ok(reader) = Reader::open(&dir) else {
+        return;
+    };
+    let de = german();
+    for a in reader.new_secrets(watch, now_ms()).unwrap_or_default() {
+        let what = match a.rule {
+            Rule::Anthropic if de => "Anthropic-Schlüssel",
+            Rule::Anthropic => "Anthropic key",
+            Rule::Openai if de => "OpenAI-Schlüssel",
+            Rule::Openai => "OpenAI key",
+            Rule::Github if de => "GitHub-Token",
+            Rule::Github => "GitHub token",
+            Rule::Gitlab if de => "GitLab-Token",
+            Rule::Gitlab => "GitLab token",
+            Rule::Aws if de => "AWS-Zugriffsschlüssel-ID",
+            Rule::Aws => "AWS access key ID",
+            Rule::Google if de => "Google-API-Schlüssel",
+            Rule::Google => "Google API key",
+            Rule::Slack if de => "Slack-Token",
+            Rule::Slack => "Slack token",
+            Rule::Stripe if de => "Stripe-Live-Schlüssel",
+            Rule::Stripe => "Stripe live key",
+            Rule::Npm if de => "npm-Token",
+            Rule::Npm => "npm token",
+            Rule::PrivateKey if de => "Privater Schlüssel",
+            Rule::PrivateKey => "Private key",
+        };
+        let session = a.session.as_deref();
+        let body = match session.and_then(|s| reader.session_label(s)) {
+            Some(label) => format!("{what} · {label}"),
+            None => what.to_owned(),
+        };
+        let title = if de {
+            "Schlüssel im Verlauf einer Sitzung"
+        } else {
+            "Key in a session's transcript"
+        };
+        notice::show_kept(app, title, &body, session);
+    }
+}
+
 /// Updates the menu bar item. Always runs on the main thread: AppKit status
 /// items must only be touched there, and a tray handle dropped on the quota
 /// thread could remove the status item off the main thread, which macOS
@@ -2042,6 +2108,11 @@ fn main() {
                 tray = tray.icon(icon.clone());
             }
             tray.build(app)?;
+            if let Ok(dir) = app.state::<Ctx>().dir()
+                && quota::load_prefs(&dir).plain_icon
+            {
+                set_tray_icon(app.handle(), true);
+            }
             refresh_tray(app.handle());
             // Development aid: open the popover at once, without clicking the icon.
             if std::env::var_os("TRACR_SHOW_POPOVER").is_some() {
@@ -2049,9 +2120,11 @@ fn main() {
             }
             // macOS asks once whether tracr may notify (only when alerts are on).
             let prefs = app.state::<Ctx>().dir().map(|d| quota::load_prefs(&d));
+            let keys = app.state::<Ctx>().dir();
+            let keys = keys.is_ok_and(|d| tracr_app::notices::load(&d).keys);
             notice::init(
                 app.handle(),
-                prefs
+                keys || prefs
                     .as_ref()
                     .is_ok_and(|p| p.notify || p.notify_waiting || p.notify_finished),
             );
@@ -2065,9 +2138,11 @@ fn main() {
             std::thread::spawn(move || {
                 let mut watcher = quota::Watcher::default();
                 let mut costs = tracr_app::costwatch::CostWatcher::default();
+                let mut keys = tracr_app::secrets::Watch::default();
                 loop {
                     quota_tick(&quota_handle, Some(&mut watcher));
                     cost_tick(&quota_handle, &mut costs);
+                    key_tick(&quota_handle, &mut keys);
                     std::thread::sleep(std::time::Duration::from_secs(30));
                 }
             });
