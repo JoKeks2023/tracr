@@ -17,4 +17,5 @@
 - Six real sessions in Terminal: the tty of each was found, nothing was switched. The script for Terminal compiles.
 - The page in a browser without a window, with invented sessions and the answers of the real reader: button, both error texts, menu bar icon; German dark and light, English.
 - An ad-hoc signed copy carries the entitlement, and the new check in `sign-release.sh` tells it from an app without.
-- Not verified: the jump itself, the question macOS asks, a notarized build with the entitlement. iTerm2 and Ghostty are not installed here. Their scripts follow the documentation. Ghostty's `tty` is in the scripting definition of its main branch, and it is not known which release has it.
+- One real jump in Terminal, through `fleet::show_terminal` started from a shell: the right tab came to the front in 0.3 s.
+- Not verified: the jump out of the tracr app, a minimized window, the question macOS asks, a notarized build with the entitlement. iTerm2 and Ghostty are not installed here. Their scripts follow the documentation. Ghostty's `tty` is in the scripting definition of its main branch, and it is not known which release has it.
