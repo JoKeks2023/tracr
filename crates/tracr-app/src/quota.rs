@@ -41,6 +41,18 @@ impl JumpShortcut {
     }
 }
 
+/// Light or dark, whatever the Mac shows elsewhere.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Appearance {
+    Light,
+    Dark,
+    /// Also what an unknown name from a newer version means.
+    #[default]
+    #[serde(other)]
+    System,
+}
+
 /// Preferences for showing quota. Stored beside the data, read by the window and the menu bar alike.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -63,6 +75,7 @@ pub struct QuotaPrefs {
     pub show_automated: bool,
     /// Go to the terminal of the session that waits, from anywhere.
     pub jump_shortcut: JumpShortcut,
+    pub appearance: Appearance,
 }
 
 impl Default for QuotaPrefs {
@@ -77,6 +90,7 @@ impl Default for QuotaPrefs {
             notify_finished: true,
             show_automated: false,
             jump_shortcut: JumpShortcut::Off,
+            appearance: Appearance::System,
         }
     }
 }

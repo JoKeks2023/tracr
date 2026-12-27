@@ -21,7 +21,7 @@ use tauri::{
 };
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tracr_app::day::{DayAgents, DayList, SessionList};
-use tracr_app::quota::{self, Level, QuotaPrefs};
+use tracr_app::quota::{self, Appearance, Level, QuotaPrefs};
 use tracr_app::runtime::{Refreshed, Runtime, RuntimeStatus};
 use tracr_app::terminal::Jump;
 use tracr_app::{App, Reader, RootKind, SystemClock, default_data_dir, proposed_provider_roots};
@@ -706,7 +706,8 @@ async fn set_quota_prefs(
     prefs: QuotaPrefs,
 ) -> Result<(), String> {
     let dir = ctx.dir()?;
-    let before = quota::load_prefs(&dir).jump_shortcut;
+    let old = quota::load_prefs(&dir);
+    let before = old.jump_shortcut;
     if before != prefs.jump_shortcut
         && let Err(e) = set_shortcut(&app, prefs.jump_shortcut)
     {
@@ -714,8 +715,21 @@ async fn set_quota_prefs(
         return Err(e);
     }
     quota::save_prefs(&dir, &prefs).map_err(err)?;
+    if old.appearance != prefs.appearance {
+        set_appearance(&app, prefs.appearance);
+    }
     quota_tick(&app, None); // show the change at once
     Ok(())
+}
+
+/// For the whole app: the pages follow it like a change of the system, and so
+/// do title bar, menus and popover.
+fn set_appearance(app: &tauri::AppHandle, appearance: Appearance) {
+    app.set_theme(match appearance {
+        Appearance::Light => Some(tauri::Theme::Light),
+        Appearance::Dark => Some(tauri::Theme::Dark),
+        Appearance::System => None,
+    });
 }
 
 /// Whether tracr's Claude Code hooks are registered, and which sessions are live (working, waiting for you, your turn).
@@ -1960,6 +1974,9 @@ fn main() {
         ])
         .on_menu_event(|app, event| on_app_menu(app, event.id().as_ref()))
         .setup(|app| {
+            if let Ok(dir) = app.state::<Ctx>().dir() {
+                set_appearance(app.handle(), quota::load_prefs(&dir).appearance);
+            }
             // Not here on the main thread: a migration would hold up the window.
             let starter = app.handle().clone();
             std::thread::spawn(move || {

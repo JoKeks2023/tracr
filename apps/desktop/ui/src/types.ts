@@ -795,6 +795,8 @@ export interface TargetOverview {
   pricing: PricingInfo;
 }
 
+export type Appearance = "system" | "light" | "dark";
+
 /** Stored beside the data: read by the window and by the menu bar alike. */
 export interface QuotaPrefs {
   remaining: boolean;
@@ -806,6 +808,7 @@ export interface QuotaPrefs {
   notify_finished: boolean;
   show_automated: boolean;
   jump_shortcut: JumpShortcut;
+  appearance: Appearance;
 }
 /** Sound, quiet hours (full hours of this Mac's clock) and muted projects of the notices. */
 export interface NoticePrefs {
