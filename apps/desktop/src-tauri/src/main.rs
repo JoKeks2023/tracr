@@ -538,6 +538,18 @@ async fn session_breakdown(
         .map_err(err)
 }
 
+/// The same for all sessions of a range of days. Reads all their transcripts, so only when asked.
+#[tauri::command]
+async fn range_breakdown(
+    ctx: tauri::State<'_, Ctx>,
+    from: String,
+    to: String,
+) -> Result<tracr_app::breakdown::Breakdown, String> {
+    Reader::open(&ctx.dir()?)
+        .and_then(|r| r.range_breakdown(&from, &to))
+        .map_err(err)
+}
+
 /// How full the context of a session is, and with what, read on demand.
 #[tauri::command]
 async fn session_context(
@@ -1906,6 +1918,7 @@ fn main() {
             session_chat,
             session_outcomes,
             session_breakdown,
+            range_breakdown,
             session_context,
             session_about,
             open_pull_request,

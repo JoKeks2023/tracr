@@ -630,10 +630,12 @@ export interface CostPart {
   /** Requests without a price, or with a price for a part only. */
   incomplete: number;
 }
-/** The whole session's cost, split four ways; every split covers all found requests. */
+/** The cost of a session or a period, split four ways; every split covers all found requests. */
 export interface Breakdown {
-  session_id: string;
-  supported: boolean;
+  /** Claude Code sessions. */
+  sessions: number;
+  /** Sessions of a provider that does not state what a request was for. */
+  unsupported: number;
   currency: string;
   requests: number;
   not_found: number;

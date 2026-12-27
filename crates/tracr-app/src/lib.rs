@@ -995,7 +995,21 @@ impl Reader {
             &self.conn,
             &self.derived()?,
             &self.provider_paths()?,
-            session_id,
+            &[session_id.to_owned()],
+            (i64::MIN, i64::MAX),
+        )
+    }
+
+    /// The same for all sessions of a range of days (T-0071). Reads all their transcripts.
+    pub fn range_breakdown(&self, from: &str, to: &str) -> Result<breakdown::Breakdown> {
+        let list = self.sessions(from, to)?.sessions;
+        let ids: Vec<String> = list.into_iter().map(|s| s.session_id).collect();
+        breakdown::breakdown(
+            &self.conn,
+            &self.derived()?,
+            &self.provider_paths()?,
+            &ids,
+            self.range_bounds(from, to)?,
         )
     }
 

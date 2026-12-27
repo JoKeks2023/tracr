@@ -1,13 +1,14 @@
-//! What the requests of a session were made for (T-0068): by effort, skill,
-//! MCP server and subagent type, with their estimated cost.
+//! What requests were made for (T-0068, T-0071): by effort, skill, MCP server
+//! and subagent type, with their estimated cost, for a session or a period.
 //!
 //! Claude Code writes these on every answer. They are read on demand from the
 //! transcripts below the approved folders and never stored; the cost is the
 //! one tracr already has for the same request. Each split covers every
-//! request of the session, so its parts add up to the session's cost.
+//! request, so its parts add up to the same total.
 
 use std::collections::{BTreeMap, HashMap};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use anyhow::Result;
 use rusqlite::Connection;
@@ -28,8 +29,10 @@ pub struct Part {
 
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Breakdown {
-    pub session_id: String,
-    pub supported: bool,
+    /// Claude Code sessions that were looked at.
+    pub sessions: u32,
+    /// Sessions of a provider that does not state what a request was for (Codex).
+    pub unsupported: u32,
     pub currency: String,
     pub requests: u32,
     /// Requests whose record is not in a readable transcript any more. They
@@ -91,57 +94,93 @@ impl Split {
     }
 }
 
+/// How many transcripts are read at the same time.
+const READERS: usize = 4;
+
+/// The answers of a transcript by `request/message`, the identity tracr stores for a request.
+fn answers(path: &Path, into: &mut HashMap<String, Answer>) -> Result<()> {
+    transcripts::each_line(path, |line| {
+        if !line.contains("\"assistant\"") || !line.contains("\"requestId\"") {
+            return;
+        }
+        let Ok(a) = serde_json::from_str::<Answer>(line) else {
+            return; // another kind of record, or a line still being written
+        };
+        if let (Some(r), Some(m)) = (&a.request_id, &a.message.id) {
+            into.entry(format!("{r}/{m}")).or_insert(a);
+        }
+    })
+}
+
+/// The answers of many transcripts. One that cannot be read leaves its requests not found.
+fn answers_of(paths: &[PathBuf]) -> HashMap<String, Answer> {
+    let next = AtomicUsize::new(0);
+    let read = || {
+        let mut found = HashMap::new();
+        while let Some(path) = paths.get(next.fetch_add(1, Ordering::Relaxed)) {
+            let _ = answers(path, &mut found);
+        }
+        found
+    };
+    std::thread::scope(|s| {
+        let readers: Vec<_> = (0..READERS.min(paths.len()))
+            .map(|_| s.spawn(read))
+            .collect();
+        let mut all = HashMap::new();
+        for r in readers {
+            all.extend(r.join().unwrap_or_default());
+        }
+        all
+    })
+}
+
+/// The requests of `sessions` that start in `[start, end)`.
 pub fn breakdown(
     ledger: &Connection,
     derived: &Connection,
     roots: &[PathBuf],
-    session_id: &str,
+    sessions: &[String],
+    (start, end): (i64, i64),
 ) -> Result<Breakdown> {
-    let source = transcripts::of_session(ledger, derived, roots, session_id)?;
     let pricing = crate::pricing::bundled();
     let mut out = Breakdown {
-        session_id: session_id.to_owned(),
-        supported: source.provider == tracr_provider_claude::PRODUCER,
         currency: pricing.catalog.currency.clone(),
         ..Breakdown::default()
     };
-    if !out.supported {
-        return Ok(out);
+    let (mut supported, mut paths) = (Vec::new(), Vec::new());
+    for id in sessions {
+        let source = transcripts::of_session(ledger, derived, roots, id)?;
+        if source.provider == tracr_provider_claude::PRODUCER {
+            supported.push(id);
+            paths.extend(source.transcripts.into_iter().map(|t| t.path));
+        } else {
+            out.unsupported += 1;
+        }
     }
-    // By `request/message`, the identity tracr stores for a request.
-    let mut answers: HashMap<String, Answer> = HashMap::new();
-    for t in &source.transcripts {
-        transcripts::each_line(&t.path, |line| {
-            if !line.contains("\"assistant\"") || !line.contains("\"requestId\"") {
-                return;
-            }
-            let Ok(a) = serde_json::from_str::<Answer>(line) else {
-                return; // another kind of record, or a line still being written
-            };
-            if let (Some(r), Some(m)) = (&a.request_id, &a.message.id) {
-                answers.entry(format!("{r}/{m}")).or_insert(a);
-            }
-        })?;
-    }
+    out.sessions = u32::try_from(supported.len()).unwrap_or(u32::MAX);
+    let answers = answers_of(&paths);
     let mut stmt = derived.prepare(
         "SELECT u.dedup_identity, c.amount_nano, COALESCE(c.status = 'priced', 0) FROM usage_record u
          LEFT JOIN cost_estimate c ON c.usage_id = u.id AND c.pricing_revision = ?2
-         WHERE u.session_id = ?1 AND u.canonical = 1 AND u.identified = 1",
+         WHERE u.session_id = ?1 AND u.canonical = 1 AND u.identified = 1
+           AND u.extent_start >= ?3 AND u.extent_start < ?4",
     )?;
-    let mut rows = stmt.query(rusqlite::params![session_id, pricing.revision])?;
     let (mut effort, mut skill, mut server, mut agent) = <(Split, Split, Split, Split)>::default();
-    while let Some(r) = rows.next()? {
-        let (identity, nano): (Option<String>, Option<i64>) = (r.get(0)?, r.get(1)?);
-        let complete: bool = r.get(2)?;
-        out.requests += 1;
-        let Some(a) = identity.and_then(|i| answers.get(&i)) else {
-            out.not_found += 1;
-            continue;
-        };
-        effort.add(&a.effort, nano, complete);
-        skill.add(&a.attribution_skill, nano, complete);
-        server.add(&a.attribution_mcp_server, nano, complete);
-        agent.add(&a.attribution_agent, nano, complete);
+    for id in supported {
+        let mut rows = stmt.query(rusqlite::params![id, pricing.revision, start, end])?;
+        while let Some(r) = rows.next()? {
+            let (identity, nano): (Option<String>, Option<i64>) = (r.get(0)?, r.get(1)?);
+            let complete: bool = r.get(2)?;
+            out.requests += 1;
+            let Some(a) = identity.and_then(|i| answers.get(&i)) else {
+                out.not_found += 1;
+                continue;
+            };
+            effort.add(&a.effort, nano, complete);
+            skill.add(&a.attribution_skill, nano, complete);
+            server.add(&a.attribution_mcp_server, nano, complete);
+            agent.add(&a.attribution_agent, nano, complete);
+        }
     }
     out.effort = effort.parts();
     out.skill = skill.parts();

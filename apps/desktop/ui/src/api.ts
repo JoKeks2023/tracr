@@ -17,6 +17,7 @@ export const api = {
   sessionChat: (sessionId: string, query: ChatQuery) => invoke<ChatPage>("session_chat", { sessionId, query }),
   sessionOutcomes: (sessionId: string) => invoke<SessionOutcomes>("session_outcomes", { sessionId }),
   sessionBreakdown: (sessionId: string) => invoke<Breakdown>("session_breakdown", { sessionId }),
+  rangeBreakdown: (from: string, to: string) => invoke<Breakdown>("range_breakdown", { from, to }),
   sessionContext: (sessionId: string) => invoke<SessionContext>("session_context", { sessionId }),
   sessionAbout: (sessionId: string) => invoke<SessionAbout>("session_about", { sessionId }),
   openPullRequest: (sessionId: string, repository: string, number: number) =>

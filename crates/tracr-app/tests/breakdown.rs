@@ -74,7 +74,10 @@ fn every_split_covers_all_requests_and_adds_up() {
     let r = Reader::open(&data).unwrap();
     let s = r.day_agents(DAY).unwrap().sessions[0].clone();
     let b = r.session_breakdown(&s.session_id).unwrap();
-    assert_eq!((b.supported, b.requests, b.not_found), (true, 5, 0));
+    assert_eq!(
+        (b.sessions, b.unsupported, b.requests, b.not_found),
+        (1, 0, 5, 0)
+    );
     assert_eq!(
         names(&b.effort),
         [(Some("high"), 1), (Some("medium"), 3), (Some("low"), 1)]
@@ -89,6 +92,13 @@ fn every_split_covers_all_requests_and_adds_up() {
         let sum: i64 = split.iter().filter_map(|p| p.amount_nano).sum();
         assert_eq!(Some(sum), s.cost.amount_nano, "adds up to the session");
     }
+
+    // The day holds the same session; the day after has none of its requests.
+    let day = r.range_breakdown(DAY, DAY).unwrap();
+    assert_eq!((day.sessions, day.requests), (1, 5));
+    assert_eq!(day.effort, b.effort);
+    let next = r.range_breakdown("2026-09-29", "2026-09-29").unwrap();
+    assert_eq!((next.requests, next.effort.len()), (0, 0));
 
     // A transcript that is gone takes its requests out of the splits, and that is said.
     std::fs::rename(&sub_file, dir.path().join("gone.jsonl")).unwrap();
