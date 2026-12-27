@@ -229,7 +229,7 @@ CI runs formatting, clippy and tests on Linux, builds and tests on macOS, and ch
 
 tracr never stores prompt text, assistant messages or tool output. It stores structure, timing, model names, token counts and tool names. Provider folders are read only after you approve them, the desktop window has no filesystem, shell or network capability, and tracr sends your history nowhere.
 
-Some views need more than that and read the transcripts below the approved folders at that moment: the chat, files, tools, context and cost of a session, running background jobs, and the search for keys, which runs only when you start it and shows where a key is, never the key. None of what they read is stored. The session search looks at metadata only.
+Some views need more than that and read the transcripts below the approved folders at that moment: the chat, files, tools, context and cost of a session, running background jobs, and the search for keys, which runs only when you start it, or on new records if you switch its notice on, and shows where a key is, never the key. None of what they read is stored. The session search looks at metadata only.
 
 Four sources are opt-in and each stores only numbers and names, never text:
 - **Rate limits.** Codex rollouts already carry the plan limits and credits; for Claude Code you can turn on a status line tap that copies the limit figures Claude Code reports into a local file. Turning it off restores your previous status line.

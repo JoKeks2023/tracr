@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
-use tracr_app::secrets::{Rule, SecretScan};
+use tracr_app::secrets::{Rule, SecretScan, Watch};
 use tracr_app::{App, Reader, RootKind, SystemClock, UtcMillis};
 use tracr_testkit::claude::ClaudeSession;
 use tracr_testkit::codex::{CodexThread, Origin, SECRET};
@@ -384,4 +384,49 @@ fn a_removed_folder_is_not_read_and_a_broken_file_is_counted() {
     let scan = env.scan();
     assert_eq!((scan.files, scan.gone, scan.unreadable), (1, 1, 1));
     assert_eq!(scan.findings.len(), 1);
+}
+
+#[test]
+fn a_new_key_is_told_once_and_history_is_not() {
+    let env = Env::new();
+    let github = |seed| key("ghp_", 36, seed);
+    let mut a = ClaudeSession::new(A);
+    let file = env.main_file(A);
+    write_lines(&file, &[says(a.prompt("09:00"), &github(6))]);
+    env.approve(&[&env.root]);
+    let r = Reader::open(&env.data).unwrap();
+    let mut watch = Watch::default();
+    let now = UtcMillis::parse_rfc3339(&at("09:10")).unwrap().0;
+    let look = |watch: &mut Watch| -> Vec<_> {
+        let found = r.new_secrets(watch, now).unwrap();
+        found.into_iter().map(|a| (a.rule, a.session)).collect()
+    };
+    let told = |rule| vec![(rule, Some(A.to_owned()))];
+    assert!(look(&mut watch).is_empty(), "already there");
+
+    let line = says(a.prompt("09:20"), &github(7));
+    let (start, rest) = line.split_at(line.len() - 20);
+    append_raw(&file, start.as_bytes());
+    assert!(look(&mut watch).is_empty(), "half-written");
+    append_raw(&file, format!("{rest}\n").as_bytes());
+    assert_eq!(look(&mut watch), told(Rule::Github));
+    assert!(look(&mut watch).is_empty());
+
+    // The same key again, and an old record that a resume copied.
+    let again = says(a.prompt("09:21"), &github(7));
+    let copied = says(a.prompt("09:01"), &github(8));
+    append_raw(&file, format!("{again}\n{copied}\n").as_bytes());
+    assert!(look(&mut watch).is_empty());
+
+    // A folder that is not approved any more is not read.
+    let mut app = App::open_writer(&env.data, Box::new(SystemClock)).unwrap();
+    app.remove_root(RootKind::Provider, &env.root).unwrap();
+    drop(app);
+    let npm = says(a.prompt("09:30"), &key("npm_", 36, 9));
+    append_raw(&file, format!("{npm}\n").as_bytes());
+    assert!(look(&mut watch).is_empty());
+    let mut app = App::open_writer(&env.data, Box::new(SystemClock)).unwrap();
+    app.add_root(RootKind::Provider, &env.root).unwrap();
+    drop(app);
+    assert_eq!(look(&mut watch), told(Rule::Npm), "approved again");
 }

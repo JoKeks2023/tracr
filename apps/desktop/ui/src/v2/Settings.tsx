@@ -392,7 +392,7 @@ function Quiet({ onChanged }: { onChanged: (text: string, error?: boolean) => vo
     setP(next);
     void api.setNoticePrefs(next).catch((e) => (setP(p), onChanged(errorText(e), true)));
   };
-  const toggle = (label: string, key: "sound" | "quiet", note?: string) => (
+  const toggle = (label: string, key: "sound" | "quiet" | "keys", note?: string) => (
     <Row label={label} note={note}>
       <div className="seg" role="group" aria-label={label}>
         <button aria-pressed={p[key]} onClick={() => set({ [key]: true })}>{t("on")}</button>
@@ -417,6 +417,7 @@ function Quiet({ onChanged }: { onChanged: (text: string, error?: boolean) => vo
         {hour(t("quietFrom"), "quiet_from")}
         {hour(t("quietTo"), "quiet_to")}
       </Panel>
+      <Panel title={t("secTitle")}>{toggle(t("keysNotice"), "keys", t("keysNoticeNote"))}</Panel>
       <Panel title={t("mutedTitle")} aside={p.muted.length > 0 ? String(p.muted.length) : undefined}>
         {p.muted.length === 0 ? (
           <p className="vnote">{t("mutedNone")}</p>

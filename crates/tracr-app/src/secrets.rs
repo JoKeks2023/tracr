@@ -1,8 +1,9 @@
 //! Keys and tokens in the user's own transcripts (T-0070), so that they can
 //! be replaced.
 //!
-//! Started by the user only; reads the transcripts below the approved folders
-//! and stores nothing. A found value never leaves this module: it lives in
+//! The scan is started by the user only; [`Watch`] looks at what transcripts
+//! gain, if the user switched that on (T-0074). Both read below the approved
+//! folders and store nothing. A found value never leaves this module: it lives in
 //! [`Secret`], which can be compared but not printed or serialized, and
 //! [`Finding`] has no field for it, nor for its length, a hash or the text
 //! around it. Errors are counted, not passed on.
@@ -11,7 +12,7 @@
 //! prefix, each checked for alphabet and length, without documented examples
 //! and placeholders.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::ops::RangeInclusive;
@@ -509,6 +510,120 @@ pub fn scan(ledger: &Connection, derived: &Connection, roots: &[PathBuf]) -> Res
             .then_with(|| a.subagent.cmp(&b.subagent))
     });
     Ok(out)
+}
+
+/// A key that just turned up. As in [`Finding`]: no field could carry it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Alert {
+    pub rule: Rule,
+    /// The provider's own session ID.
+    pub session: Option<String>,
+}
+
+/// The most text of one transcript per look; the next look goes on from there.
+const GROWTH: u64 = 64 << 20;
+
+/// Looks at what the transcripts gained since the last look. What was there
+/// before the first look is history, which is for [`scan`]. Kept in memory
+/// only; it holds the keys it told about, so that each one is told once.
+#[derive(Default)]
+pub struct Watch {
+    since: Option<i64>,
+    /// Read up to here, always the start of a line.
+    offsets: HashMap<String, u64>,
+    told: HashSet<(Rule, Secret)>,
+}
+
+impl Watch {
+    pub fn look(&mut self, ledger: &Connection, roots: &[PathBuf], now: i64) -> Result<Vec<Alert>> {
+        let first = self.since.is_none();
+        let since = *self.since.get_or_insert(now);
+        let roots = transcripts::resolved(roots);
+        // Compressed transcripts are finished ones.
+        let mut stmt = ledger.prepare(
+            "SELECT l.path, json_extract(s.stream_meta, '$.native_session')
+             FROM source s JOIN source_locator l ON l.source_id = s.id
+             WHERE s.kind IN (?1, ?2) AND l.path LIKE '%.jsonl'",
+        )?;
+        let kinds = [
+            tracr_provider_claude::SOURCE_KIND,
+            tracr_provider_codex::SOURCE_KIND,
+        ];
+        let files = stmt
+            .query_map(kinds, |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<rusqlite::Result<Vec<(String, Option<String>)>>>()?;
+        let mut alerts = Vec::new();
+        for (path, session) in files {
+            let Ok(meta) = std::fs::metadata(&path) else {
+                continue;
+            };
+            let len = meta.len();
+            let changed = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
+            let old = changed.is_some_and(|t| t.as_millis() < since.unsigned_abs().into());
+            let known = self.offsets.get(&path).copied();
+            let from = match known {
+                None if first || old => len,
+                // New, or another file under the same name.
+                None => 0,
+                Some(at) if at > len => 0,
+                Some(at) => at,
+            };
+            let mut upto = from;
+            let approved = || {
+                Path::new(&path)
+                    .canonicalize()
+                    .is_ok_and(|p| roots.iter().any(|r| p.starts_with(r)))
+            };
+            if from < len
+                && approved()
+                && let Ok((hits, end)) = grown(Path::new(&path), from)
+            {
+                upto = end;
+                for (what, at) in hits {
+                    // A resume copies old records into a new transcript.
+                    if at.is_some_and(|at| at >= since) && !self.told.contains(&what) {
+                        alerts.push(Alert {
+                            rule: what.0,
+                            session: session.clone(),
+                        });
+                        self.told.insert(what);
+                    }
+                }
+            }
+            if known != Some(upto) {
+                self.offsets.insert(path, upto);
+            }
+        }
+        Ok(alerts)
+    }
+}
+
+/// The values in the complete lines from `from` on, each with the time of its
+/// first record, and where the next look starts.
+#[allow(clippy::type_complexity)] // used once
+fn grown(path: &Path, from: u64) -> io::Result<(Vec<((Rule, Secret), Option<i64>)>, u64)> {
+    let mut file = File::open(path)?;
+    file.seek(SeekFrom::Start(from))?;
+    let mut text = Vec::new();
+    file.take(GROWTH).read_to_end(&mut text)?;
+    let whole = match memrchr(b'\n', &text) {
+        Some(i) => i + 1,
+        None if text.len() as u64 == GROWTH => text.len(), // one enormous line
+        None => 0,                                         // half-written, the next look has it
+    };
+    let time = |start: u64| {
+        let line = text.get(usize::try_from(start).ok()?..whole)?;
+        let stamp = Stamp::deserialize(&mut serde_json::Deserializer::from_slice(line)).ok()?;
+        UtcMillis::parse_rfc3339(&stamp.timestamp?).map(|t| t.0)
+    };
+    let hits = search(&text[..whole])?
+        .into_iter()
+        .map(|(what, seen)| (what, time(seen.first)))
+        .collect();
+    Ok((hits, from + whole as u64))
 }
 
 #[cfg(test)]

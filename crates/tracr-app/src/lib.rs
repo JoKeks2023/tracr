@@ -1047,6 +1047,11 @@ impl Reader {
         secrets::scan(&self.conn, &self.derived()?, &self.provider_paths()?)
     }
 
+    /// Looks for keys in what the approved transcripts gained since the last look.
+    pub fn new_secrets(&self, watch: &mut secrets::Watch, now: i64) -> Result<Vec<secrets::Alert>> {
+        watch.look(&self.conn, &self.provider_paths()?, now)
+    }
+
     fn provider_paths(&self) -> Result<Vec<PathBuf>> {
         Ok(self
             .provider_roots()?
