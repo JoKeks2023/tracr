@@ -538,6 +538,17 @@ async fn session_breakdown(
         .map_err(err)
 }
 
+/// The hook runs of a session: count, failures and duration, read on demand.
+#[tauri::command]
+async fn session_hook_runs(
+    ctx: tauri::State<'_, Ctx>,
+    session_id: String,
+) -> Result<tracr_app::hookruns::HookRuns, String> {
+    Reader::open(&ctx.dir()?)
+        .and_then(|r| r.session_hook_runs(&session_id))
+        .map_err(err)
+}
+
 /// How full the context of a session is, and with what, read on demand.
 #[tauri::command]
 async fn session_context(
@@ -1906,6 +1917,7 @@ fn main() {
             session_chat,
             session_outcomes,
             session_breakdown,
+            session_hook_runs,
             session_context,
             session_about,
             open_pull_request,

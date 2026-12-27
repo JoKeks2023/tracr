@@ -6,6 +6,7 @@ import { periodLabel, type Scope } from "../nav";
 import { ChatView, type ChatJump } from "../Chat";
 import { SessionDetail } from "../SessionDetail";
 import { CostTab } from "../SessionCost";
+import { HooksSection } from "../SessionHooks";
 import { FilesView } from "../SessionFiles";
 import { ContextView, ToolsView, TraceView, useAbout, useOutcomes, useTrace } from "../SessionInsights";
 import type { CostView, NoticePrefs, ProjectEntry, ProjectOverview, SessionDay, SessionList, TargetEntry, TargetOverview, TargetSession } from "../types";
@@ -117,6 +118,7 @@ function SessionPage({ s, list, onBack, backLabel }: { s: SessionDay; list: Sess
         {tab === "trace" && trace && <TraceView trace={trace} outcomes={outcomes} about={about} onChat={toChat} />}
         {tab === "context" && trace && <ContextView trace={trace} sessionId={s.session_id} />}
         {tab === "tools" && trace && <ToolsView trace={trace} outcomes={outcomes} />}
+        {tab === "tools" && trace && <HooksSection sessionId={s.session_id} />}
         {tab === "cost" && <CostTab sessionId={s.session_id} />}
       </div>
     </div>

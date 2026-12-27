@@ -20,6 +20,7 @@ pub mod environment;
 pub mod export;
 pub mod files;
 pub mod fleet;
+pub mod hookruns;
 pub mod hooks;
 pub mod jobs;
 pub mod latest;
@@ -992,6 +993,17 @@ impl Reader {
     /// read on demand, never stored (T-0068).
     pub fn session_breakdown(&self, session_id: &str) -> Result<breakdown::Breakdown> {
         breakdown::breakdown(
+            &self.conn,
+            &self.derived()?,
+            &self.provider_paths()?,
+            session_id,
+        )
+    }
+
+    /// The hook runs of a session: count, failures and duration, read on
+    /// demand, never stored (T-0069).
+    pub fn session_hook_runs(&self, session_id: &str) -> Result<hookruns::HookRuns> {
+        hookruns::hook_runs(
             &self.conn,
             &self.derived()?,
             &self.provider_paths()?,
