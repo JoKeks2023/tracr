@@ -18,7 +18,7 @@ export const api = {
   sessionOutcomes: (sessionId: string) => invoke<SessionOutcomes>("session_outcomes", { sessionId }),
   sessionBreakdown: (sessionId: string) => invoke<Breakdown>("session_breakdown", { sessionId }),
   rangePermissions: (from: string, to: string) => invoke<RangePermissions>("range_permissions", { from, to }),
-  rangeBreakdown: (from: string, to: string) => invoke<Breakdown>("range_breakdown", { from, to }),
+  rangeBreakdown: (from: string, to: string, project: string | null) => invoke<Breakdown>("range_breakdown", { from, to, project }),
   sessionHookRuns: (sessionId: string) => invoke<HookRuns>("session_hook_runs", { sessionId }),
   sessionContext: (sessionId: string) => invoke<SessionContext>("session_context", { sessionId }),
   sessionAbout: (sessionId: string) => invoke<SessionAbout>("session_about", { sessionId }),
@@ -45,8 +45,8 @@ export const api = {
   hooksState: () => invoke<HooksView>("hooks_state"),
   /** Opt in or out of Claude Code's hooks (needs you, your turn); a copy of the settings is made first. */
   hooksSet: (install: boolean) => invoke<void>("hooks_set", { install }),
-  /** Cost per day and model, cache health and a what-if over a range of days (estimates). */
-  analytics: (from: string, to: string) => invoke<Analytics>("analytics", { from, to }),
+  /** Activity, tokens and cost per day, model and project, cache health and a what-if over a range of days (estimates), of all projects or one. */
+  analytics: (from: string, to: string, project: string | null) => invoke<Analytics>("analytics", { from, to, project }),
   getCostAlerts: () => invoke<CostAlertPrefs>("get_cost_alerts"),
   setCostAlerts: (prefs: CostAlertPrefs) => invoke<void>("set_cost_alerts", { prefs }),
   getNoticePrefs: () => invoke<NoticePrefs>("get_notice_prefs"),

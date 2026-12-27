@@ -876,15 +876,41 @@ export interface ModelCost {
   amount_nano: number | null;
   partial: boolean;
 }
+export interface TokenKinds {
+  input: TokenCount;
+  output: TokenCount;
+  cache_read: TokenCount;
+  cache_write: TokenCount;
+}
+export interface Activity {
+  /** A session active on two days counts on both, and once in a total. */
+  sessions: number;
+  prompts: number;
+  requests: number;
+  tokens: TokenKinds;
+}
 export interface CostDay {
   day: string;
   models: ModelCost[];
+  activity: Activity;
+}
+/** Cost of a project under the key it has on the projects page. */
+export interface ProjectCost {
+  key: string;
+  kind: ProjectEntry["kind"];
+  label: string;
+  sessions: number;
+  requests: number;
+  amount_nano: number | null;
+  partial: boolean;
 }
 export interface SessionCache {
   session_id: string;
   label: string | null;
   tokens: number;
   hit_ratio: number;
+  /** The last day of the range on which it made a request. */
+  day: string;
 }
 export interface CacheStats {
   fresh_tokens: number;
@@ -913,6 +939,11 @@ export interface Analytics {
   from: string;
   to: string;
   pricing: PricingInfo;
+  /** The project the figures are of; null for all. */
+  project: string | null;
+  /** Every project of the range, also when the figures are of one. */
+  projects: ProjectCost[];
+  total: Activity;
   days: CostDay[];
   models: ModelCost[];
   cache: CacheStats;

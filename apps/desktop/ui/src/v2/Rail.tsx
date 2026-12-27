@@ -2,8 +2,9 @@ import { t } from "../i18n";
 import type { Area } from "../nav";
 import { icons } from "./icons";
 
-const ITEMS: { area: Area; icon: keyof typeof icons; label: "today" | "areaProjects" | "railSessions" | "railWorktime" | "railLimits" | "railEnvironment" }[] = [
+const ITEMS: { area: Area; icon: keyof typeof icons; label: "today" | "railAnalytics" | "areaProjects" | "railSessions" | "railWorktime" | "railLimits" | "railEnvironment" }[] = [
   { area: "today", icon: "today", label: "today" },
+  { area: "analytics", icon: "analytics", label: "railAnalytics" },
   { area: "projects", icon: "projects", label: "areaProjects" },
   { area: "sessions", icon: "sessions", label: "railSessions" },
   { area: "worktime", icon: "worktime", label: "railWorktime" },

@@ -1,8 +1,8 @@
 import { locale } from "./i18n";
 
 /** The places in the sidebar. Order is the sidebar's order. */
-export type Area = "today" | "projects" | "sessions" | "worktime" | "limits" | "environment" | "settings";
-export const AREAS: Area[] = ["today", "projects", "worktime", "limits"];
+export type Area = "today" | "analytics" | "projects" | "sessions" | "worktime" | "limits" | "environment" | "settings";
+export const AREAS: Area[] = ["today", "analytics", "projects", "worktime", "limits"];
 
 /** How wide a period the toolbar shows. Work time is always one day. */
 export type Scope = "day" | "week" | "month";

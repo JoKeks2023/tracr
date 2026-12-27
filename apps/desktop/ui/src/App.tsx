@@ -8,6 +8,7 @@ import { EntrySheet } from "./EntrySheet";
 import { IntervalSheet } from "./IntervalSheet";
 import { Attention, Bars, BigNumber, CostLine } from "./Overview";
 import { Palette, type Command } from "./Palette";
+import { AnalyticsPage } from "./v2/Analytics";
 import { DayTools } from "./v2/DayTools";
 import { Bar } from "./v2/Bar";
 import { Home } from "./v2/Home";
@@ -262,7 +263,7 @@ export function App() {
     if (area === "worktime") {
       const target = dir < 0 ? olderDay : newerDay;
       if (target) goTo(target);
-    } else if (area === "projects" || area === "sessions" || area === "limits") {
+    } else if (area === "projects" || area === "sessions") {
       setAnchor(shiftAnchor(scope, anchor, dir));
       setFocusSession(null);
     }
@@ -409,10 +410,7 @@ export function App() {
           />
         )}
         {area === "limits" && (
-          <Bar
-            title={t("limitsTitle")}
-            period={{ label: periodLabel(scope, anchor), scope, onScope: setScope, canPrev: !oldest || from > oldest, canNext: to < today, onShift: shiftPeriod }}
-          />
+          <Bar title={t("limitsTitle")} />
         )}
 
         {area === "environment" && status && (
@@ -500,7 +498,10 @@ export function App() {
           <SessionsPage from={from} to={to} home={status?.home ?? null} reloadKey={load} onError={reportError} onChanged={(text, error) => setNotice({ text, error })} />
         )}
         {load.state === "ready" && area === "limits" && (
-          <LimitsPage from={from} to={to} limits={limits} reloadKey={load} onTap={tapNow} onError={reportError} />
+          <LimitsPage limits={limits} onTap={tapNow} />
+        )}
+        {load.state === "ready" && area === "analytics" && (
+          <AnalyticsPage oldest={oldest} reloadKey={load} onOpenSession={showProject} onError={reportError} />
         )}
 
         {area === "worktime" && view && totals && load.state === "ready" && page === "history" && (
