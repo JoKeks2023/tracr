@@ -94,11 +94,17 @@ fn every_split_covers_all_requests_and_adds_up() {
     }
 
     // The day holds the same session; the day after has none of its requests.
-    let day = r.range_breakdown(DAY, DAY).unwrap();
+    let day = r.range_breakdown(DAY, DAY, None).unwrap();
     assert_eq!((day.sessions, day.requests), (1, 5));
     assert_eq!(day.effort, b.effort);
-    let next = r.range_breakdown("2026-09-29", "2026-09-29").unwrap();
+    let next = r.range_breakdown("2026-09-29", "2026-09-29", None).unwrap();
     assert_eq!((next.requests, next.effort.len()), (0, 0));
+    // One project of the day: its own sessions, or none of another one.
+    let key = &r.project_overview(DAY, DAY).unwrap().entries[0].key;
+    let own = r.range_breakdown(DAY, DAY, Some(key)).unwrap();
+    assert_eq!((own.requests, own.effort), (5, day.effort));
+    let other = r.range_breakdown(DAY, DAY, Some("dir:/other")).unwrap();
+    assert_eq!((other.sessions, other.requests), (0, 0));
 
     // A transcript that is gone takes its requests out of the splits, and that is said.
     std::fs::rename(&sub_file, dir.path().join("gone.jsonl")).unwrap();

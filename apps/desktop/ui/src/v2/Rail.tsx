@@ -5,6 +5,7 @@ import { icons } from "./icons";
 
 const LABEL: Record<Area, Parameters<typeof t>[0]> = {
   today: "today",
+  analytics: "railAnalytics",
   projects: "areaProjects",
   sessions: "railSessions",
   tools: "tabTools",

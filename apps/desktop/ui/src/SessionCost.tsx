@@ -48,8 +48,8 @@ function Splits({ data, about }: { data: Breakdown; about: string }) {
   );
 }
 
-/** The splits of a period, read when asked. */
-export function RangeCost({ from, to }: { from: string; to: string }) {
+/** The splits of a period, of all projects or one, read when asked. */
+export function RangeCost({ from, to, project }: { from: string; to: string; project: string | null }) {
   const [data, setData] = useState<Breakdown | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -60,13 +60,13 @@ export function RangeCost({ from, to }: { from: string; to: string }) {
     setData(null);
     setError(null);
     setBusy(false);
-  }, [from, to]);
+  }, [from, to, project]);
   const run = () => {
     const mine = ++asked.current;
     setBusy(true);
     setError(null);
     api
-      .rangeBreakdown(from, to)
+      .rangeBreakdown(from, to, project)
       .then((v) => mine === asked.current && setData(v))
       .catch((e) => mine === asked.current && setError(errorText(e)))
       .finally(() => mine === asked.current && setBusy(false));

@@ -1,17 +1,19 @@
-//! Usage analytics over a range of days (T-0015 B1, after Claudoscope's
-//! Analytics): cost per day and model, how well the prompt cache worked, and
-//! a what-if on a cheaper model. Everything is an API-equivalent estimate from
-//! the bundled price catalog, never spend; unpriced stays unpriced.
+//! Usage analytics over a range of days (T-0015 B1, T-0079, after Claudoscope's
+//! Analytics): sessions, prompts, requests and tokens per day, cost per day,
+//! model and project, how well the prompt cache worked, and a what-if on a
+//! cheaper model, for everything or one project. All cost is an API-equivalent
+//! estimate from the bundled price catalog, never spend; unpriced stays unpriced.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use anyhow::{Result, anyhow};
 use rusqlite::Connection;
 use serde::Serialize;
 use tracr_core::pricing::{PricedUsage, estimate};
 
-use crate::day::{AUTOMATED_MODELS, ReportingZone};
+use crate::day::{AUTOMATED_MODELS, ReportingZone, TokenCount};
 use crate::pricing::{PricingInfo, bundled};
+use crate::projects::{EntryOf, ProjectConfig, entry_of};
 
 /// A prompt cache entry lives five minutes (one hour for the one-hour tier); a gap longer than this makes the next request re-prime it.
 const CACHE_TTL_MS: i64 = 5 * 60_000;
@@ -32,10 +34,64 @@ pub struct ModelCost {
     pub partial: bool,
 }
 
-#[derive(Debug, Clone, Serialize)]
+/// Tokens by kind: what the requests state, and how many do not state it.
+#[derive(Debug, Clone, Copy, Default, Serialize)]
+pub struct TokenKinds {
+    /// Fresh input, without what was read from or written to the cache.
+    pub input: TokenCount,
+    pub output: TokenCount,
+    pub cache_read: TokenCount,
+    pub cache_write: TokenCount,
+}
+
+impl TokenKinds {
+    fn add(&mut self, r: &Row) {
+        for (count, stated) in [
+            (&mut self.input, r.fresh),
+            (&mut self.output, r.output),
+            (&mut self.cache_read, r.read),
+            (&mut self.cache_write, r.creation),
+        ] {
+            match stated {
+                Some(n) => count.sum += n,
+                None => count.unknown_records += 1,
+            }
+        }
+    }
+}
+
+/// How much was going on, on a day or in the whole range.
+#[derive(Debug, Clone, Copy, Default, Serialize)]
+pub struct Activity {
+    /// Sessions with an agent running, a prompt or a request. One that is
+    /// active on two days counts on both and once in the range.
+    pub sessions: i64,
+    /// Prompts the user gave.
+    pub prompts: i64,
+    /// Requests to a model.
+    pub requests: i64,
+    pub tokens: TokenKinds,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
 pub struct CostDay {
     pub day: String,
     pub models: Vec<ModelCost>,
+    pub activity: Activity,
+}
+
+/// Cost of a project in the range, under the key it has on the projects page.
+#[derive(Debug, Clone, Serialize)]
+pub struct ProjectCost {
+    pub key: String,
+    pub kind: &'static str,
+    pub label: String,
+    pub sessions: i64,
+    pub requests: i64,
+    /// `None` when nothing was priced (unpriced, not zero).
+    pub amount_nano: Option<i64>,
+    /// Some requests were unpriced or only partly priced: the amount is a floor.
+    pub partial: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -64,6 +120,8 @@ pub struct SessionCache {
     pub label: Option<String>,
     pub tokens: i64,
     pub hit_ratio: f64,
+    /// The last day of the range on which it made a request.
+    pub day: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -85,6 +143,11 @@ pub struct Analytics {
     pub from: String,
     pub to: String,
     pub pricing: PricingInfo,
+    /// The project the figures are of; `None` for all.
+    pub project: Option<String>,
+    /// Every project of the range, also when the figures are of one only.
+    pub projects: Vec<ProjectCost>,
+    pub total: Activity,
     pub days: Vec<CostDay>,
     pub models: Vec<ModelCost>,
     pub cache: CacheStats,
@@ -117,6 +180,7 @@ fn rows(conn: &Connection, start: i64, end: i64, revision: &str) -> Result<Vec<R
          LEFT JOIN cost_estimate c ON c.usage_id = u.id AND c.pricing_revision = ?3
          WHERE u.canonical = 1 AND u.identified = 1 AND u.extent_start IS NOT NULL
            AND u.extent_start >= ?1 AND u.extent_start < ?2
+           AND COALESCE(u.extent_end, u.extent_start) <= ?2
          ORDER BY u.session_id, u.actor_id, u.extent_start",
     )?;
     let it = stmt.query_map(rusqlite::params![start, end, revision], |r| {
@@ -159,13 +223,92 @@ fn family(model: &str) -> &'static str {
     }
 }
 
-/// The analytics of `[from, to]` (reporting days, inclusive). Automated models are left out unless `show_automated`.
+struct SessionInfo {
+    entry: EntryOf,
+    label: Option<String>,
+}
+
+fn session_infos(
+    conn: &Connection,
+    config: &ProjectConfig,
+) -> Result<HashMap<String, SessionInfo>> {
+    let mut stmt =
+        conn.prepare("SELECT id, label, cwd, repository_key, repository_label FROM agent_session")?;
+    let it = stmt.query_map([], |r| {
+        let label: Option<String> = r.get(1)?;
+        let cwd: Option<String> = r.get(2)?;
+        let repository: Option<String> = r.get(3)?;
+        let repository_label: Option<String> = r.get(4)?;
+        let entry = entry_of(
+            repository
+                .as_deref()
+                .map(|k| (k, repository_label.as_deref())),
+            cwd.as_deref(),
+            label.as_deref(),
+            config,
+        );
+        Ok((r.get(0)?, SessionInfo { entry, label }))
+    })?;
+    Ok(it.collect::<rusqlite::Result<_>>()?)
+}
+
+/// A sign that a session was active: an agent run, a prompt or a request.
+struct Sign {
+    session: String,
+    start: i64,
+    /// Exclusive; the start again for an instant.
+    end: i64,
+    prompt: bool,
+}
+
+/// The same signs that put a session on the list of a range (`sessions_active_in`).
+fn signs(conn: &Connection, start: i64, end: i64) -> Result<Vec<Sign>> {
+    let mut stmt = conn.prepare(
+        "SELECT session_id, start_at, end_at, 0 FROM agent_segment WHERE start_at < ?2 AND end_at > ?1
+         UNION ALL SELECT session_id, at, at, 1 FROM engagement_instant WHERE at >= ?1 AND at < ?2
+         UNION ALL SELECT session_id, extent_start, extent_start, 0 FROM usage_record
+           WHERE canonical = 1 AND session_id IS NOT NULL AND extent_start >= ?1 AND extent_start < ?2",
+    )?;
+    let it = stmt.query_map([start, end], |r| {
+        Ok(Sign {
+            session: r.get(0)?,
+            start: r.get(1)?,
+            end: r.get(2)?,
+            prompt: r.get(3)?,
+        })
+    })?;
+    Ok(it.collect::<rusqlite::Result<_>>()?)
+}
+
+fn model_slot<'a>(models: &'a mut Vec<ModelCost>, model: &str) -> &'a mut ModelCost {
+    let at = models.iter().position(|m| m.model == model);
+    let at = at.unwrap_or_else(|| {
+        models.push(ModelCost {
+            model: model.to_owned(),
+            ..ModelCost::default()
+        });
+        models.len() - 1
+    });
+    &mut models[at]
+}
+
+/// Which usage the figures are of.
+pub struct Scope<'a> {
+    /// Automated models are left out unless this is set.
+    pub show_automated: bool,
+    /// The key of one project (`ProjectEntry::key`), or all.
+    pub project: Option<&'a str>,
+    pub config: &'a ProjectConfig,
+}
+
+/// The analytics of `[from, to]` (reporting days, inclusive). A project
+/// without usage in the range has empty figures.
 pub fn analytics(
     conn: &Connection,
     zone: &ReportingZone,
     from: &str,
     to: &str,
-    show_automated: bool,
+    scope: &Scope<'_>,
 ) -> Result<Analytics> {
     let parse = |d: &str| -> Result<jiff::civil::Date> {
         d.parse()
@@ -178,67 +321,151 @@ pub fn analytics(
     let (start, _) = zone.bounds(from_d)?;
     let (_, end) = zone.bounds(to_d)?;
     let pricing = bundled();
-    let rows = rows(conn, start, end, &pricing.revision)?;
-    let rows: Vec<Row> = rows
-        .into_iter()
-        .filter(|r| {
-            show_automated
-                || !r
-                    .model
-                    .as_deref()
-                    .is_some_and(|m| AUTOMATED_MODELS.contains(&m))
-        })
-        .collect();
-
-    // ---- cost per day and model ----
-    let mut per_day: BTreeMap<String, BTreeMap<String, ModelCost>> = BTreeMap::new();
-    let mut totals: BTreeMap<String, ModelCost> = BTreeMap::new();
-    let add = |m: &mut ModelCost, r: &Row| {
-        m.records += 1;
-        m.tokens += r.fresh.unwrap_or(0)
-            + r.read.unwrap_or(0)
-            + r.creation.unwrap_or(0)
-            + r.output.unwrap_or(0);
-        if let Some(n) = r.nano {
-            m.amount_nano = Some(m.amount_nano.unwrap_or(0) + n);
-        }
-        if r.status.as_deref() != Some("priced") {
-            m.partial = true;
-        }
+    let infos = session_infos(conn, scope.config)?;
+    let mut rows = rows(conn, start, end, &pricing.revision)?;
+    let automated_model = |r: &Row| {
+        r.model
+            .as_deref()
+            .is_some_and(|m| AUTOMATED_MODELS.contains(&m))
     };
+    // A session whose requests are all automated is not one the user works in.
+    let mut automated: HashMap<String, bool> = HashMap::new();
+    if !scope.show_automated {
+        for r in &rows {
+            let all = automated_model(r);
+            match automated.get_mut(&r.session) {
+                Some(a) => *a &= all,
+                None => {
+                    automated.insert(r.session.clone(), all);
+                }
+            }
+        }
+        rows.retain(|r| !automated_model(r));
+    }
+    let mut signs = signs(conn, start, end)?;
+    signs.retain(|s| automated.get(&s.session) != Some(&true));
+
+    // ---- cost per project, always of the whole range ----
+    let mut by_project: HashMap<&str, ProjectCost> = HashMap::new();
+    let active: HashSet<&str> = signs.iter().map(|s| s.session.as_str()).collect();
+    for e in active
+        .iter()
+        .filter_map(|s| infos.get(*s))
+        .map(|i| &i.entry)
+    {
+        let p = by_project.entry(&e.key).or_insert_with(|| ProjectCost {
+            key: e.key.clone(),
+            kind: e.kind,
+            label: e.label.clone(),
+            sessions: 0,
+            requests: 0,
+            amount_nano: None,
+            partial: false,
+        });
+        p.sessions += 1;
+    }
     for r in &rows {
-        let model = r.model.clone().unwrap_or_else(|| "unknown".to_owned());
-        let Some(day) = zone.day_of(r.at) else {
+        let Some(p) = infos
+            .get(&r.session)
+            .and_then(|i| by_project.get_mut(i.entry.key.as_str()))
+        else {
             continue;
         };
-        let slot = |map: &mut BTreeMap<String, ModelCost>| {
-            let m = map.entry(model.clone()).or_insert_with(|| ModelCost {
-                model: model.clone(),
-                ..ModelCost::default()
-            });
-            add(m, r);
-        };
-        slot(per_day.entry(day.to_string()).or_default());
-        slot(&mut totals);
+        p.requests += 1;
+        if let Some(n) = r.nano {
+            p.amount_nano = Some(p.amount_nano.unwrap_or(0) + n);
+        }
+        p.partial |= r.status.as_deref() != Some("priced");
     }
-    let mut days = Vec::new();
+    let mut projects: Vec<ProjectCost> = by_project.into_values().collect();
+    projects.sort_by(|a, b| {
+        b.amount_nano
+            .cmp(&a.amount_nano)
+            .then_with(|| a.label.cmp(&b.label))
+            .then_with(|| a.key.cmp(&b.key))
+    });
+
+    let in_scope = |session: &str| {
+        scope
+            .project
+            .is_none_or(|p| infos.get(session).is_some_and(|i| i.entry.key == p))
+    };
+    rows.retain(|r| in_scope(&r.session));
+    signs.retain(|s| in_scope(&s.session));
+
+    // ---- activity, tokens and cost per day ----
+    let (mut days, mut starts) = (Vec::new(), Vec::new());
     let mut d = from_d;
     while d <= to_d {
-        let key = d.to_string();
-        let mut models: Vec<ModelCost> = per_day
-            .remove(&key)
-            .map(|m| m.into_values().collect())
-            .unwrap_or_default();
-        models.sort_by_key(|m| std::cmp::Reverse(m.amount_nano.unwrap_or(0)));
-        days.push(CostDay { day: key, models });
+        starts.push(zone.bounds(d)?.0);
+        days.push(CostDay {
+            day: d.to_string(),
+            ..CostDay::default()
+        });
         d = d.tomorrow()?;
     }
-    let mut models: Vec<ModelCost> = totals.into_values().collect();
+    // Only for instants from `start` on.
+    let day_at = |t: i64| starts.partition_point(|s| *s <= t) - 1;
+    let mut total = Activity::default();
+    let mut models: Vec<ModelCost> = Vec::new();
+    let mut last_request: HashMap<&str, i64> = HashMap::new();
+    for r in &rows {
+        let day = &mut days[day_at(r.at)];
+        let name = r.model.as_deref().unwrap_or("unknown");
+        for m in [
+            model_slot(&mut day.models, name),
+            model_slot(&mut models, name),
+        ] {
+            m.records += 1;
+            m.tokens += r.fresh.unwrap_or(0)
+                + r.read.unwrap_or(0)
+                + r.creation.unwrap_or(0)
+                + r.output.unwrap_or(0);
+            if let Some(n) = r.nano {
+                m.amount_nano = Some(m.amount_nano.unwrap_or(0) + n);
+            }
+            m.partial |= r.status.as_deref() != Some("priced");
+        }
+        for a in [&mut day.activity, &mut total] {
+            a.requests += 1;
+            a.tokens.add(r);
+        }
+        let last = last_request.entry(&r.session).or_insert(r.at);
+        *last = (*last).max(r.at);
+    }
+    let mut on_day: HashSet<(usize, &str)> = HashSet::new();
+    for s in &signs {
+        let first = day_at(s.start.max(start));
+        let last = day_at((s.end - 1).max(s.start).clamp(start, end - 1));
+        for (i, day) in days.iter_mut().enumerate().take(last + 1).skip(first) {
+            if on_day.insert((i, &s.session)) {
+                day.activity.sessions += 1;
+            }
+        }
+        if s.prompt {
+            days[first].activity.prompts += 1;
+            total.prompts += 1;
+        }
+    }
+    total.sessions = signs
+        .iter()
+        .map(|s| s.session.as_str())
+        .collect::<HashSet<_>>()
+        .len() as i64;
+    for d in &mut days {
+        d.models.sort_by(|a, b| {
+            b.amount_nano
+                .unwrap_or(0)
+                .cmp(&a.amount_nano.unwrap_or(0))
+                .then_with(|| a.model.cmp(&b.model))
+        });
+    }
     models.sort_by(|a, b| {
         b.amount_nano
             .unwrap_or(0)
             .cmp(&a.amount_nano.unwrap_or(0))
             .then_with(|| b.tokens.cmp(&a.tokens))
+            .then_with(|| a.model.cmp(&b.model))
     });
 
     // ---- cache health ----
@@ -382,18 +609,17 @@ pub fn analytics(
         .collect();
     ranked.sort_by(|a, b| a.2.total_cmp(&b.2));
     for (id, tokens, hit_ratio) in ranked.into_iter().take(5) {
-        let label = conn
-            .query_row(
-                "SELECT label FROM agent_session WHERE id = ?1",
-                [&id],
-                |r| r.get(0),
-            )
-            .ok();
+        let label = infos.get(&id).and_then(|i| i.label.clone());
+        let day = last_request
+            .get(id.as_str())
+            .map(|t| days[day_at(*t)].day.clone())
+            .unwrap_or_default();
         cache.worst_sessions.push(SessionCache {
             session_id: id,
             label,
             tokens,
             hit_ratio,
+            day,
         });
     }
 
@@ -455,6 +681,9 @@ pub fn analytics(
         from: from_d.to_string(),
         to: to_d.to_string(),
         pricing: pricing.info(),
+        project: scope.project.map(str::to_owned),
+        projects,
+        total,
         days,
         models,
         cache,

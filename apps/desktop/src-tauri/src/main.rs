@@ -545,9 +545,10 @@ async fn range_breakdown(
     ctx: tauri::State<'_, Ctx>,
     from: String,
     to: String,
+    project: Option<String>,
 ) -> Result<tracr_app::breakdown::Breakdown, String> {
     Reader::open(&ctx.dir()?)
-        .and_then(|r| r.range_breakdown(&from, &to))
+        .and_then(|r| r.range_breakdown(&from, &to, project.as_deref()))
         .map_err(err)
 }
 
@@ -855,9 +856,10 @@ async fn analytics(
     ctx: tauri::State<'_, Ctx>,
     from: String,
     to: String,
+    project: Option<String>,
 ) -> Result<tracr_app::analytics::Analytics, String> {
     Reader::open(&ctx.dir()?)
-        .and_then(|r| r.analytics(&from, &to))
+        .and_then(|r| r.project_analytics(&from, &to, project.as_deref()))
         .map_err(err)
 }
 

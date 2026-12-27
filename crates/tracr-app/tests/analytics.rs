@@ -1,10 +1,13 @@
-//! Analytics over a range: cost per day and model, cache health, cold requests, what-if.
+//! Analytics over a range: cost, tokens and activity per day, model and
+//! project, cache health, cold requests, what-if.
 
 use std::path::Path;
 
 use tempfile::TempDir;
+use tracr_app::analytics::{Activity, TokenKinds};
 use tracr_app::{App, Reader, RootKind, SystemClock};
 use tracr_testkit::claude::ClaudeSession;
+use tracr_testkit::codex::{CodexThread, Origin};
 use tracr_testkit::write_lines;
 
 const A: &str = "aaaaaaaa-1111-4111-8111-111111111111";
@@ -146,4 +149,207 @@ fn the_cost_alert_measures_read_the_figures_of_the_day_the_window_and_each_sessi
     assert_eq!(m.sessions.len(), 1);
     assert!((m.sessions[0].2 - m.day).abs() < 1e-9);
     assert_eq!(r.day_of(at("09:30")).unwrap(), DAY);
+}
+
+fn with_model(line: &str, model: &str) -> String {
+    let mut v: serde_json::Value = serde_json::from_str(line).unwrap();
+    v["message"]["model"] = serde_json::json!(model);
+    v.to_string()
+}
+
+fn the_day_before(line: String) -> String {
+    line.replace("2026-09-28T", "2026-09-27T")
+}
+
+/// Three folders over two days: one priced, one with a model without a price,
+/// one of Codex (which states no cache writes).
+fn three_projects(dir: &TempDir) -> Reader {
+    let (data, root) = (dir.path().join("data"), dir.path().join("projects"));
+    let session = |id: &str, folder: &str| {
+        let mut s = ClaudeSession::new(id);
+        s.cwd = format!("/Users/dev/{folder}");
+        s
+    };
+    let mut a = session(A, "alpha");
+    let mut a2 = session("cccccccc-1111-4111-8111-111111111111", "alpha");
+    let mut b = session("bbbbbbbb-1111-4111-8111-111111111111", "beta");
+    let write = |s: &ClaudeSession, lines: &[String]| {
+        write_lines(
+            &root.join("-x").join(format!("{}.jsonl", s.session_id)),
+            lines,
+        );
+    };
+    let lines = [
+        the_day_before(a.prompt("09:00")),
+        the_day_before(usage(&a.assistant("09:01", "m1", 1), 10, 100, 1000, 100)),
+        a.prompt("09:00"),
+        usage(&a.assistant("09:01", "m2", 1), 20, 200, 2000, 200),
+        // A model tracr knows no price of.
+        with_model(
+            &usage(&a.assistant("09:02", "m3", 1), 1, 2, 3, 4),
+            "claude-unheard-of-1",
+        ),
+    ];
+    write(&a, &lines);
+    let lines = [
+        a2.prompt("10:00"),
+        usage(&a2.assistant("10:01", "m4", 1), 30, 300, 3000, 300),
+    ];
+    write(&a2, &lines);
+    let lines = [
+        b.prompt("11:00"),
+        with_model(
+            &usage(&b.assistant("11:01", "m5", 1), 40, 400, 4000, 400),
+            "claude-unheard-of-1",
+        ),
+    ];
+    write(&b, &lines);
+    let mut c = CodexThread::new("dddddddd-1111-4111-8111-111111111111", Origin::Interactive);
+    let mut lines = vec![c.meta("12:00")];
+    lines.extend(c.human_turn("12:01", "12:03", "t1", "r1", 500, 50));
+    let codex = dir.path().join("sessions");
+    write_lines(&codex.join(c.file_name()), &lines);
+
+    let mut app = App::open_writer(&data, Box::new(SystemClock)).unwrap();
+    app.add_root(RootKind::Provider, &root).unwrap();
+    app.add_root(RootKind::Provider, &codex).unwrap();
+    app.import(&mut |_, _| {}).unwrap();
+    app.rebuild().unwrap();
+    Reader::open(&data).unwrap()
+}
+
+const FROM: &str = "2026-09-26";
+
+#[test]
+fn tokens_sessions_and_requests_per_day_add_up_to_the_totals() {
+    let dir = TempDir::new().unwrap();
+    let an = three_projects(&dir).analytics(FROM, DAY).unwrap();
+    assert_eq!(an.days.len(), 3);
+    let kinds = |t: &TokenKinds| [t.input, t.output, t.cache_read, t.cache_write];
+    for i in 0..4 {
+        let of_days = an.days.iter().map(|d| kinds(&d.activity.tokens)[i]);
+        let (sum, unknown) = of_days.fold((0, 0), |a, c| (a.0 + c.sum, a.1 + c.unknown_records));
+        let all = kinds(&an.total.tokens)[i];
+        assert_eq!((all.sum, all.unknown_records), (sum, unknown), "kind {i}");
+        assert!(all.sum > 0);
+    }
+    let stated: i64 = kinds(&an.total.tokens).iter().map(|c| c.sum).sum();
+    assert_eq!(stated, an.models.iter().map(|m| m.tokens).sum::<i64>());
+    // Codex states no cache writes: not known, which is not the same as none.
+    assert_eq!(an.total.tokens.cache_write.unknown_records, 1);
+    assert_eq!(an.total.tokens.cache_write.sum, 100 + 200 + 2 + 300 + 400);
+
+    let per_day =
+        |f: fn(&Activity) -> i64| -> Vec<i64> { an.days.iter().map(|d| f(&d.activity)).collect() };
+    assert_eq!(per_day(|a| a.requests), [0, 1, 5]);
+    assert_eq!(per_day(|a| a.prompts), [0, 1, 4]);
+    // The first session is active on both days: once in the total.
+    assert_eq!(per_day(|a| a.sessions), [0, 1, 4]);
+    let t = &an.total;
+    assert_eq!((t.sessions, t.prompts, t.requests), (4, 5, 6));
+}
+
+#[test]
+fn a_project_has_the_figures_of_the_projects_page_and_the_parts_add_up() {
+    let dir = TempDir::new().unwrap();
+    let r = three_projects(&dir);
+    let all = r.analytics(FROM, DAY).unwrap();
+    let page = r.project_overview(FROM, DAY).unwrap();
+    assert_eq!(all.projects.len(), 3);
+    assert_eq!(all.projects.len(), page.entries.len());
+
+    let (mut nano, mut total) = (0, Activity::default());
+    let (mut read, mut saved, mut cold) = (0, 0, 0);
+    for p in &all.projects {
+        let e = page.entries.iter().find(|e| e.key == p.key).unwrap();
+        assert_eq!(
+            (&p.label, p.kind, p.sessions, p.amount_nano),
+            (&e.label, e.kind, e.sessions, e.cost.amount_nano)
+        );
+        assert_eq!(p.partial, e.cost.status() != Some("priced"));
+
+        let one = r.project_analytics(FROM, DAY, Some(&p.key)).unwrap();
+        assert_eq!(one.project.as_ref(), Some(&p.key));
+        assert_eq!(one.projects.len(), 3, "the list stays, whatever is chosen");
+        assert_eq!(one.total.sessions, p.sessions);
+        assert_eq!(one.total.requests, p.requests);
+        let of_models: Vec<i64> = one.models.iter().filter_map(|m| m.amount_nano).collect();
+        assert_eq!(
+            p.amount_nano,
+            (!of_models.is_empty()).then(|| of_models.iter().sum())
+        );
+        nano += p.amount_nano.unwrap_or(0);
+        total.sessions += one.total.sessions;
+        total.prompts += one.total.prompts;
+        total.requests += one.total.requests;
+        total.tokens.input.sum += one.total.tokens.input.sum;
+        read += one.cache.read_tokens;
+        saved += one.cache.saved_nano;
+        cold += one.cache.cold_requests;
+    }
+    assert_eq!(
+        nano,
+        all.models.iter().filter_map(|m| m.amount_nano).sum::<i64>()
+    );
+    assert_eq!(
+        (total.sessions, total.prompts, total.requests),
+        (all.total.sessions, all.total.prompts, all.total.requests)
+    );
+    assert_eq!(total.tokens.input.sum, all.total.tokens.input.sum);
+    assert_eq!(
+        (read, saved, cold),
+        (
+            all.cache.read_tokens,
+            all.cache.saved_nano,
+            all.cache.cold_requests
+        )
+    );
+
+    let none = r.project_analytics(FROM, DAY, Some("dir:/gone")).unwrap();
+    assert_eq!((none.total.sessions, none.models.len()), (0, 0));
+    assert_eq!(none.days.len(), 3);
+}
+
+#[test]
+fn a_model_without_a_price_is_unpriced_and_makes_a_sum_a_floor() {
+    let dir = TempDir::new().unwrap();
+    let an = three_projects(&dir).analytics(FROM, DAY).unwrap();
+    let project = |label: &str| an.projects.iter().find(|p| p.label == label).unwrap();
+    let beta = project("beta");
+    assert_eq!((beta.requests, beta.amount_nano), (1, None));
+    let alpha = project("alpha");
+    assert!(alpha.amount_nano.unwrap() > 0 && alpha.partial);
+    let m = an.models.iter().find(|m| m.model == "claude-unheard-of-1");
+    let m = m.unwrap();
+    assert_eq!((m.records, m.amount_nano, m.partial), (2, None, true));
+    let last = an.days.last().unwrap();
+    let of_day = last.models.iter().find(|x| x.model == m.model).unwrap();
+    assert_eq!(of_day.amount_nano, None);
+    // Nothing priced sorts after the smallest amount.
+    assert_eq!(an.projects.last().unwrap().amount_nano, None);
+}
+
+#[test]
+fn a_request_that_runs_past_the_end_is_in_neither_page() {
+    let dir = TempDir::new().unwrap();
+    let mut a = ClaudeSession::new(A);
+    let lines = vec![
+        a.prompt("23:50"),
+        usage(&a.assistant("23:51", "m1", 1), 10, 100, 1000, 100),
+        usage(&a.assistant("23:59", "m2", 1), 10, 100, 1000, 100),
+        usage(&a.assistant("00:01", "m2", 1), 10, 100, 1000, 100)
+            .replace("2026-09-28T", "2026-09-29T"),
+    ];
+    let data = import(&dir, lines);
+    let mut app = App::open_writer(&data, Box::new(SystemClock)).unwrap();
+    app.set_timezone(Some("UTC")).unwrap();
+    app.rebuild().unwrap();
+    drop(app);
+    let r = Reader::open(&data).unwrap();
+    for (to, requests) in [(DAY, 1), ("2026-09-29", 2)] {
+        let an = r.analytics(DAY, to).unwrap();
+        let page = r.project_overview(DAY, to).unwrap();
+        assert_eq!(an.total.requests, requests);
+        assert_eq!(an.projects[0].amount_nano, page.entries[0].cost.amount_nano);
+    }
 }

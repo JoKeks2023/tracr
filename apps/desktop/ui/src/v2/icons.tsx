@@ -26,6 +26,7 @@ export const icons = {
   check: svg(<path d="M12 3l8 3v6c0 4.5-3.4 7.7-8 9-4.6-1.3-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5" />),
   tools: svg(<path d="M14.5 6.5a4 4 0 0 1 5-3.9l-2.6 2.6 1.9 1.9 2.6-2.6a4 4 0 0 1-5.3 4.9L8 17.5a2.1 2.1 0 1 1-3-3l8.100-8.100" />),
   today: svg(<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" />),
+  analytics: svg(<path d="M4 20h16M7 16v-4M12 16V5M17 16V9" />),
   projects: svg(<path d="M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4" />),
   sessions: svg(
     <>
