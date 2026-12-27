@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api, errorText } from "../api";
 import { tildify } from "../format";
 import { locale, t } from "../i18n";
-import type { EnvFinding, EnvItem, EnvOrigin, EnvSeverity, Environment, ProjectSetup, SetupView, Status } from "../types";
+import type { EnvItem, EnvOrigin, EnvSeverity, Environment, ProjectSetup, SetupView, Status } from "../types";
 import { Asked } from "./Asked";
-import { rule, setupRule } from "./rules";
+import { HealthView } from "./Health";
+import { setupRule } from "./rules";
 import { Secrets } from "./Secrets";
-import { Panel, Stat } from "./ui";
+import { Panel } from "./ui";
 
 type Pane = "check" | "skills" | "commands" | "agents" | "plugins" | "mcp" | "hooks" | "memory" | "permissions" | "repos" | "secrets";
 const PANES: { id: Pane; label: Parameters<typeof t>[0] }[] = [
@@ -28,13 +29,6 @@ const num = new Intl.NumberFormat(locale);
 
 function kb(bytes: number): string {
   return bytes < 1024 ? `${bytes} B` : `${num.format(Math.round(bytes / 1024))} KB`;
-}
-
-function detailText(f: EnvFinding): string | null {
-  if (!f.detail) return null;
-  const tpl = rule(f.rule)[2];
-  const d = f.rule === "CMD-01" ? kb(Number(f.detail)) : /^\d+$/.test(f.detail) ? num.format(Number(f.detail)) : f.detail;
-  return tpl ? tpl.replace("{d}", d) : d;
 }
 
 function originLabel(o: EnvOrigin): string {
@@ -195,62 +189,6 @@ function Items({ items, home, query }: { items: EnvItem[]; home: string | null; 
   );
 }
 
-function Check({ env, home }: { env: Environment; home: string | null }) {
-  const [only, setOnly] = useState<EnvSeverity | "all">("all");
-  const count = (s: EnvSeverity) => env.findings.filter((f) => f.severity === s).length;
-  const groups = useMemo(() => {
-    const by = new Map<string, EnvFinding[]>();
-    for (const f of env.findings) if (only === "all" || f.severity === only) by.set(f.rule, [...(by.get(f.rule) ?? []), f]);
-    return [...by.entries()];
-  }, [env.findings, only]);
-  return (
-    <>
-      <div className="stats">
-        <Stat label={t("envScore")} value={String(env.score)} note={t("envScoreNote")} tone={env.score < 90 ? "warn" : undefined} />
-        <Stat label={t("envErrors")} value={String(count("error"))} tone={count("error") === 0 ? "muted" : undefined} />
-        <Stat label={t("envWarnings")} value={String(count("warning"))} tone={count("warning") === 0 ? "muted" : undefined} />
-        <Stat label={t("envInfos")} value={String(count("info"))} tone="muted" />
-      </div>
-      <div className="seg" role="group" aria-label={t("envCheck")}>
-        {(["all", "error", "warning", "info"] as const).map((s) => (
-          <button key={s} aria-pressed={only === s} onClick={() => setOnly(s)}>
-            {t(s === "all" ? "envAll" : s === "error" ? "envErrors" : s === "warning" ? "envWarnings" : "envInfos")}
-          </button>
-        ))}
-      </div>
-      {groups.length === 0 && <p className="vnote">{t("envNoFindings")}</p>}
-      {groups.map(([id, list]) => {
-        const [title, advice] = rule(id);
-        return (
-          <Panel
-            key={id}
-            title={title}
-            aside={
-              <span className="live mono vnote">
-                <i className="sdot" style={{ background: SEVERITY_COLOR[list[0].severity] }} />
-                {id}
-              </span>
-            }
-          >
-            <p className="vnote">{advice}</p>
-            <ul className="elist">
-              {list.map((f, i) => (
-                <li key={`${f.subject}-${i}`} className="erow flat">
-                  <span className="et">
-                    <b>{f.subject}</b>
-                    {f.file && <span className="vnote mono">{tildify(f.file, home)}</span>}
-                  </span>
-                  <span className="chips">{detailText(f) && <span className="chip">{detailText(f)}</span>}</span>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-        );
-      })}
-    </>
-  );
-}
-
 /** How Claude Code is set up on this machine, and what looks wrong (T-0016). Read only. */
 export function EnvironmentPage({ status, onApproved, onOpenSession, onError }: { status: Status; onApproved: () => void; onOpenSession: (id: string, day: string) => void; onError: (text: string) => void }) {
   const [env, setEnv] = useState<Environment | null>(null);
@@ -347,7 +285,7 @@ export function EnvironmentPage({ status, onApproved, onOpenSession, onError }: 
         {searchable && !locked && (
           <input className="sinput" type="search" placeholder={t("envSearch")} aria-label={t("envSearch")} value={query} onChange={(e) => setQuery(e.target.value)} />
         )}
-        {env && pane === "check" && <Check env={env} home={home} />}
+        {env && pane === "check" && <HealthView environment={env} home={home} onOpenSession={onOpenSession} />}
         {env && pane === "skills" && <Items items={env.skills} home={home} query={query} />}
         {env && pane === "commands" && <Items items={env.commands} home={home} query={query} />}
         {env && pane === "agents" && <Items items={env.agents} home={home} query={query} />}
