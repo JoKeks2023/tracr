@@ -52,6 +52,8 @@ pub struct Environment {
 pub enum Origin {
     User,
     Plugin(String),
+    /// A repository's own `.claude` folder (its name).
+    Project(String),
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -395,7 +397,7 @@ fn memory_file(path: &Path, kind: MemoryKind, name: String, topics: usize) -> Op
     })
 }
 
-fn skills(dir: &Path, origin: &Origin, active: bool) -> Vec<Item> {
+pub(crate) fn skills(dir: &Path, origin: &Origin, active: bool) -> Vec<Item> {
     // A folder without SKILL.md (shared helpers, sync state) is not a skill.
     dirs(dir)
         .into_iter()
@@ -421,7 +423,7 @@ fn skills(dir: &Path, origin: &Origin, active: bool) -> Vec<Item> {
         .collect()
 }
 
-fn markdown_items(dir: &Path, origin: &Origin, active: bool) -> Vec<Item> {
+pub(crate) fn markdown_items(dir: &Path, origin: &Origin, active: bool) -> Vec<Item> {
     md_files(dir)
         .iter()
         .filter_map(|p| item(p, origin, active))
@@ -507,7 +509,7 @@ fn unquote(v: &str) -> String {
     v.to_owned()
 }
 
-fn hooks(
+pub(crate) fn hooks(
     settings: &Value,
     file: &Path,
     origin: &Origin,
@@ -609,7 +611,7 @@ fn first_word(s: &str) -> Option<(String, &str)> {
     Some((word, ""))
 }
 
-fn mcp_servers(plugin_dir: &Path, origin: &Origin, active: bool) -> Vec<McpServer> {
+pub(crate) fn mcp_servers(plugin_dir: &Path, origin: &Origin, active: bool) -> Vec<McpServer> {
     let mut servers = BTreeMap::new();
     let from_file = fs::read_to_string(plugin_dir.join(".mcp.json"))
         .ok()
@@ -854,7 +856,7 @@ fn finding(
     }
 }
 
-fn dirs(dir: &Path) -> Vec<PathBuf> {
+pub(crate) fn dirs(dir: &Path) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = fs::read_dir(dir)
         .into_iter()
         .flatten()
@@ -866,7 +868,7 @@ fn dirs(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
-fn md_files(dir: &Path) -> Vec<PathBuf> {
+pub(crate) fn md_files(dir: &Path) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = fs::read_dir(dir)
         .into_iter()
         .flatten()
@@ -878,13 +880,13 @@ fn md_files(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
-fn file_name(p: &Path) -> String {
+pub(crate) fn file_name(p: &Path) -> String {
     p.file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default()
 }
 
-fn modified(p: &Path) -> Option<i64> {
+pub(crate) fn modified(p: &Path) -> Option<i64> {
     fs::metadata(p)
         .ok()?
         .modified()

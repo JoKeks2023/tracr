@@ -24,6 +24,7 @@ pub mod hookruns;
 pub mod hooks;
 pub mod jobs;
 pub mod latest;
+pub mod library;
 pub mod limits;
 pub mod manual;
 pub mod mcp;
@@ -1272,12 +1273,55 @@ impl Reader {
     /// root, and the plans in the approved Claude folders (TRACR-23). Read
     /// on demand, never stored.
     pub fn project_setup(&self) -> Result<SetupView> {
+        let config: Vec<PathBuf> = self
+            .config_roots()?
+            .into_iter()
+            .map(PathBuf::from)
+            .collect();
+        Ok(SetupView {
+            projects: self
+                .observed_repositories()?
+                .iter()
+                .map(|t| setup::inspect(t))
+                .collect(),
+            plans: setup::plans(&config),
+        })
+    }
+
+    /// What Claude is given to read: titles and sizes, no text (T-0076).
+    pub fn library(&self) -> Result<library::Library> {
+        let roots: Vec<PathBuf> = self
+            .config_roots()?
+            .into_iter()
+            .map(PathBuf::from)
+            .collect();
+        // A worktree Claude made repeats its repository.
+        let repositories: Vec<PathBuf> = self
+            .observed_repositories()?
+            .into_iter()
+            .filter(|r| !r.to_string_lossy().contains("/.claude/worktrees/"))
+            .collect();
+        Ok(library::read(&roots, &repositories))
+    }
+
+    /// The text of one file the environment or the library lists.
+    pub fn document(&self, path: &str) -> Result<library::DocumentText> {
+        library::document(&self.environment()?, &self.library()?, path)
+    }
+
+    /// `path`, if the environment or the library lists it.
+    pub fn listed_document(&self, path: &str) -> Result<PathBuf> {
+        library::listed(&self.environment()?, &self.library()?, path)
+    }
+
+    /// Repositories seen in sessions, under an approved repository root.
+    fn observed_repositories(&self) -> Result<BTreeSet<PathBuf>> {
         let roots: Vec<PathBuf> = self
             .repository_roots()?
             .into_iter()
             .map(PathBuf::from)
             .collect();
-        let mut toplevels: std::collections::BTreeSet<PathBuf> = Default::default();
+        let mut toplevels: BTreeSet<PathBuf> = Default::default();
         for (_, _, json) in ledger::git_contexts(&self.conn)? {
             let Some(g) = serde_json::from_str::<tracr_core::evidence::Facts>(&json)
                 .ok()
@@ -1292,15 +1336,7 @@ impl Reader {
                 toplevels.insert(top);
             }
         }
-        let config: Vec<PathBuf> = self
-            .config_roots()?
-            .into_iter()
-            .map(PathBuf::from)
-            .collect();
-        Ok(SetupView {
-            projects: toplevels.iter().map(|t| setup::inspect(t)).collect(),
-            plans: setup::plans(&config),
-        })
+        Ok(toplevels)
     }
 
     pub fn sources(&self, kind: Option<&str>) -> Result<Vec<SourceSummary>> {

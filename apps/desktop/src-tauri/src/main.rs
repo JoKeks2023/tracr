@@ -642,6 +642,10 @@ async fn open_changed_file(
         .and_then(|r| r.session_files(&session_id))
         .and_then(|f| tracr_app::files::changed_path(&f, &path))
         .map_err(err)?;
+    open_as_text(&path, reveal)
+}
+
+fn open_as_text(path: &std::path::Path, reveal: bool) -> Result<(), String> {
     let done = std::process::Command::new("open")
         .arg(if reveal { "-R" } else { "-t" })
         .arg(path)
@@ -918,6 +922,42 @@ async fn project_setup(ctx: tauri::State<'_, Ctx>) -> Result<tracr_app::SetupVie
         .await
         .map_err(|e| e.to_string())?
         .map_err(err)
+}
+
+/// Skills, commands, agents, memory, plans and canon of the approved folders: names, no text.
+#[tauri::command]
+async fn library(ctx: tauri::State<'_, Ctx>) -> Result<tracr_app::library::Library, String> {
+    let dir = ctx.dir()?;
+    tauri::async_runtime::spawn_blocking(move || Reader::open(&dir).and_then(|r| r.library()))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(err)
+}
+
+/// The text of one listed file, read when it is opened.
+#[tauri::command]
+async fn document(
+    ctx: tauri::State<'_, Ctx>,
+    path: String,
+) -> Result<tracr_app::library::DocumentText, String> {
+    let dir = ctx.dir()?;
+    tauri::async_runtime::spawn_blocking(move || Reader::open(&dir).and_then(|r| r.document(&path)))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(err)
+}
+
+/// Shows a listed file in Finder, or opens it in the text editor.
+#[tauri::command]
+async fn open_document(
+    ctx: tauri::State<'_, Ctx>,
+    path: String,
+    reveal: bool,
+) -> Result<(), String> {
+    let path = Reader::open(&ctx.dir()?)
+        .and_then(|r| r.listed_document(&path))
+        .map_err(err)?;
+    open_as_text(&path, reveal)
 }
 
 /// Looks for keys and tokens in the approved transcripts, when the user asks for it.
@@ -2007,6 +2047,9 @@ fn main() {
             show_terminal,
             environment,
             project_setup,
+            library,
+            document,
+            open_document,
             secret_scan,
             get_cost_alerts,
             set_cost_alerts,
