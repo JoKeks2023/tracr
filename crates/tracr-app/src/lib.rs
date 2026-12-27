@@ -20,6 +20,7 @@ pub mod environment;
 pub mod export;
 pub mod files;
 pub mod fleet;
+pub mod health;
 pub mod hookruns;
 pub mod hooks;
 pub mod jobs;
@@ -1326,68 +1327,32 @@ impl Reader {
         read_roots(&self.conn, RootKind::Config)
     }
 
-    /// How Claude Code is set up, read on demand from the approved Claude folders (T-0016).
+    /// How Claude Code is set up and what the check says about it, read on
+    /// demand from the approved Claude folders (T-0016, T-0080).
     pub fn environment(&self) -> Result<environment::Environment> {
-        let roots: Vec<PathBuf> = self
-            .config_roots()?
-            .into_iter()
-            .map(PathBuf::from)
-            .collect();
-        Ok(environment::read(&roots))
+        Ok(environment::read_with(
+            &self.config_paths()?,
+            &self.repositories()?,
+            self.session_findings()?,
+        ))
     }
 
-    /// Setup facts of every repository observed under an approved repository
-    /// root, and the plans in the approved Claude folders (TRACR-23). Read
-    /// on demand, never stored.
-    pub fn project_setup(&self) -> Result<SetupView> {
-        let config: Vec<PathBuf> = self
-            .config_roots()?
-            .into_iter()
-            .map(PathBuf::from)
-            .collect();
-        Ok(SetupView {
-            projects: self
-                .observed_repositories()?
-                .iter()
-                .map(|t| setup::inspect(t))
-                .collect(),
-            plans: setup::plans(&config),
-        })
+    /// Sessions of the last 30 days worth a look; none before the first import.
+    fn session_findings(&self) -> Result<Vec<health::Finding>> {
+        let Some(derived) = tracr_store::derived::open_read_only(&self.data_dir)? else {
+            return Ok(vec![]);
+        };
+        let limit = match costwatch::load(&self.data_dir).session {
+            0 => health::sessions::DEFAULT_LIMIT,
+            n => n,
+        };
+        let now = jiff::Timestamp::now().as_millisecond();
+        health::sessions::findings(&derived, &self.reporting_zone()?, now, limit)
     }
 
-    /// What Claude is given to read: titles and sizes, no text (T-0076).
-    pub fn library(&self) -> Result<library::Library> {
-        let roots: Vec<PathBuf> = self
-            .config_roots()?
-            .into_iter()
-            .map(PathBuf::from)
-            .collect();
-        // A worktree Claude made repeats its repository.
-        let repositories: Vec<PathBuf> = self
-            .observed_repositories()?
-            .into_iter()
-            .filter(|r| !r.to_string_lossy().contains("/.claude/worktrees/"))
-            .collect();
-        Ok(library::read(&roots, &repositories))
-    }
-
-    /// The text of one file the environment or the library lists.
-    pub fn document(&self, path: &str) -> Result<library::DocumentText> {
-        library::document(&self.environment()?, &self.library()?, path)
-    }
-
-    /// `path`, if the environment or the library lists it.
-    pub fn listed_document(&self, path: &str) -> Result<PathBuf> {
-        library::listed(&self.environment()?, &self.library()?, path)
-    }
-
-    /// Repositories seen in sessions, under an approved repository root.
-    fn observed_repositories(&self) -> Result<BTreeSet<PathBuf>> {
-        let roots: Vec<PathBuf> = self
-            .repository_roots()?
-            .into_iter()
-            .map(PathBuf::from)
-            .collect();
+    /// Every repository observed under an approved repository root.
+    fn repositories(&self) -> Result<Vec<PathBuf>> {
+        let roots = self.repository_roots()?;
         let mut toplevels: BTreeSet<PathBuf> = Default::default();
         for (_, _, json) in ledger::git_contexts(&self.conn)? {
             let Some(g) = serde_json::from_str::<tracr_core::evidence::Facts>(&json)
@@ -1403,7 +1368,50 @@ impl Reader {
                 toplevels.insert(top);
             }
         }
-        Ok(toplevels)
+        Ok(toplevels.into_iter().collect())
+    }
+
+    /// Setup facts of every repository observed under an approved repository
+    /// root, and the plans in the approved Claude folders (TRACR-23). Read
+    /// on demand, never stored.
+    pub fn project_setup(&self) -> Result<SetupView> {
+        Ok(SetupView {
+            projects: self
+                .repositories()?
+                .iter()
+                .map(|t| setup::inspect(t))
+                .collect(),
+            plans: setup::plans(&self.config_paths()?),
+        })
+    }
+
+    /// What Claude is given to read: titles and sizes, no text (T-0076).
+    pub fn library(&self) -> Result<library::Library> {
+        // A worktree Claude made repeats its repository.
+        let repositories: Vec<PathBuf> = self
+            .repositories()?
+            .into_iter()
+            .filter(|r| !r.to_string_lossy().contains("/.claude/worktrees/"))
+            .collect();
+        Ok(library::read(&self.config_paths()?, &repositories))
+    }
+
+    /// The text of one file the environment or the library lists.
+    pub fn document(&self, path: &str) -> Result<library::DocumentText> {
+        library::document(
+            &environment::inventory(&self.config_paths()?),
+            &self.library()?,
+            path,
+        )
+    }
+
+    /// `path`, if the environment or the library lists it.
+    pub fn listed_document(&self, path: &str) -> Result<PathBuf> {
+        library::listed(
+            &environment::inventory(&self.config_paths()?),
+            &self.library()?,
+            path,
+        )
     }
 
     pub fn sources(&self, kind: Option<&str>) -> Result<Vec<SourceSummary>> {

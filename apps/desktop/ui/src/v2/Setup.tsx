@@ -7,8 +7,9 @@ import { RangeHooksView } from "../SessionHooks";
 import type { Tool } from "../nav";
 import type { CanonRecord, EnvHook, EnvItem, EnvOrigin, Environment, Library, LibraryDocument, SetupView, Status } from "../types";
 import { Asked } from "./Asked";
-import { Check, Repos } from "./Check";
 import { DocumentView } from "./Document";
+import { HealthView } from "./Health";
+import { Repos } from "./Repos";
 import { Secrets } from "./Secrets";
 import { Facts, dateLabel, kb, num, originLabel } from "./setupParts";
 
@@ -311,7 +312,7 @@ export function SetupPage({ tool, onTool, status, onApproved, onOpenSession, onE
         ];
       case "check":
         return [
-          { key: "health", title: t("checkHealth"), sub: t("checkHealthSub"), side: num.format(env.findings.filter((f) => f.severity !== "info").length), body: () => <Check env={env} home={home} /> },
+          { key: "health", title: t("checkHealth"), sub: t("checkHealthSub"), side: num.format(env.findings.filter((f) => f.severity !== "info").length), body: () => <HealthView environment={env} home={home} onOpenSession={onOpenSession} /> },
           { key: "secrets", title: t("secTitle"), sub: t("checkSecretsSub"), body: () => <Secrets onOpenSession={onOpenSession} onError={onError} /> },
           { key: "repos", title: t("envRepos"), sub: t("checkReposSub"), side: repos ? num.format(repos.projects.length) : null, body: () => (repos ? <Repos setup={repos} home={home} /> : null) },
         ];

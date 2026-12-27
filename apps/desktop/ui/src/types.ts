@@ -1153,12 +1153,17 @@ export interface EnvPermission {
 
 export type EnvSeverity = "error" | "warning" | "info";
 
+export type EnvCategory = "security" | "sessions" | "skills_hooks" | "configuration" | "plugins" | "instructions";
+
 export interface EnvFinding {
   rule: string;
+  category: EnvCategory;
   severity: EnvSeverity;
   subject: string;
   file: string | null;
   detail: string | null;
+  /** The session it is about, and a day on which it can be opened. */
+  session: { id: string; day: string } | null;
 }
 
 /** How Claude Code is set up, read on demand from the approved Claude folder (T-0016). */

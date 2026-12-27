@@ -1,5 +1,5 @@
 //! Environment (T-0016): how Claude Code is set up, read from the approved
-//! Claude folder, and a check of that setup.
+//! Claude folder. The check of that setup is in `health` (T-0080).
 //!
 //! Read only, on demand, never stored. Only names, a few allowlisted
 //! frontmatter keys, sizes and times leave this module: no file body, no env
@@ -7,12 +7,15 @@
 //! files and the sessions folder are never touched.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
 use serde_json::Value;
+
+pub use crate::health::{Category, Finding, SessionRef, Severity};
 
 /// Frontmatter keys that may be shown. Everything else is dropped.
 const FRONTMATTER_KEYS: [&str; 6] = [
@@ -23,11 +26,17 @@ const FRONTMATTER_KEYS: [&str; 6] = [
     "allowed-tools",
     "argument-hint",
 ];
-const LARGE_COMMAND_BYTES: u64 = 20 * 1024;
-const LARGE_MEMORY_CHARS: usize = 40_000;
-const MEMORY_INDEX_LINES: usize = 200;
-const LONG_DESCRIPTION: usize = 1024;
-const MANY_BACKUPS: usize = 3;
+
+/// A value the check looks at and nobody else gets: never serialized, and
+/// printing it for debugging shows nothing.
+#[derive(Clone, Default)]
+pub(crate) struct Hidden<T>(pub(crate) T);
+
+impl<T> fmt::Debug for Hidden<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("(hidden)")
+    }
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Environment {
@@ -42,7 +51,7 @@ pub struct Environment {
     pub memory: Vec<MemoryFile>,
     pub permissions: Vec<Permission>,
     pub findings: Vec<Finding>,
-    /// 100 minus 10 per error and 3 per warning, never below 0.
+    /// See `health::score`.
     pub score: u32,
 }
 
@@ -100,6 +109,12 @@ pub struct McpServer {
     pub target: Option<String>,
     /// Names of the environment variables it sets; never their values.
     pub env_keys: Vec<String>,
+    /// The URL starts with `http://` and leaves this machine.
+    #[serde(skip)]
+    pub(crate) plain_http: bool,
+    /// What it connects to, to tell the same server from two plugins.
+    #[serde(skip)]
+    pub(crate) endpoint: Hidden<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -115,8 +130,15 @@ pub struct Hook {
     pub file: String,
     /// The program is an absolute path that does not exist.
     pub missing: bool,
+    /// The handler as written in the file.
     #[serde(skip)]
-    command: String,
+    pub(crate) handler: Hidden<Value>,
+    /// The matcher as written, also when it is not a text.
+    #[serde(skip)]
+    pub(crate) raw_matcher: Hidden<Option<Value>>,
+    /// Where the program is, when that is an absolute path.
+    #[serde(skip)]
+    pub(crate) program_path: Hidden<Option<PathBuf>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -152,28 +174,34 @@ pub struct Permission {
     pub file: String,
 }
 
-#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq, PartialOrd, Ord)]
-#[serde(rename_all = "snake_case")]
-pub enum Severity {
-    Error,
-    Warning,
-    Info,
+/// One settings file; `None` when it is not valid JSON.
+pub(crate) struct SettingsFile {
+    pub(crate) name: &'static str,
+    pub(crate) path: PathBuf,
+    pub(crate) value: Option<Value>,
 }
 
-#[derive(Debug, Clone, Serialize)]
-pub struct Finding {
-    /// e.g. `SKL-01`; the window holds the rule's title and advice.
-    pub rule: String,
-    pub severity: Severity,
-    /// What it is about: a name, a plugin id, a rule.
-    pub subject: String,
-    pub file: Option<String>,
-    /// A short fact for the text, e.g. a size or a count.
-    pub detail: Option<String>,
+/// What the check needs besides the inventory. It stays inside the crate.
+#[derive(Default)]
+pub(crate) struct Raw {
+    pub(crate) roots: Vec<PathBuf>,
+    pub(crate) settings: Vec<SettingsFile>,
+    /// Backup copies next to a settings file.
+    pub(crate) backups: Vec<(PathBuf, usize)>,
 }
 
 /// Reads every approved Claude folder. Missing folders yield nothing.
 pub fn read(roots: &[PathBuf]) -> Environment {
+    read_with(roots, &[], vec![])
+}
+
+/// What is set up, without the check.
+pub(crate) fn inventory(roots: &[PathBuf]) -> Environment {
+    collect(roots).0
+}
+
+fn collect(roots: &[PathBuf]) -> (Environment, Raw) {
+    let mut raw = Raw::default();
     let mut env = Environment {
         roots: roots.iter().map(|r| r.display().to_string()).collect(),
         skills: vec![],
@@ -188,13 +216,23 @@ pub fn read(roots: &[PathBuf]) -> Environment {
         score: 100,
     };
     for root in roots.iter().filter(|r| r.is_dir()) {
-        read_root(root, &mut env);
+        read_root(root, &mut env, &mut raw);
+        raw.roots.push(root.clone());
     }
-    check(&mut env);
+    (env, raw)
+}
+
+/// `read` with the repositories to look at and what the derived store says about sessions.
+pub fn read_with(roots: &[PathBuf], repos: &[PathBuf], sessions: Vec<Finding>) -> Environment {
+    let (mut env, raw) = collect(roots);
+    env.findings = crate::health::check(&env, &raw, repos);
+    env.findings.extend(sessions);
+    crate::health::sort(&mut env.findings);
+    env.score = crate::health::score(&env.findings);
     env
 }
 
-fn read_root(root: &Path, env: &mut Environment) {
+fn read_root(root: &Path, env: &mut Environment, raw: &mut Raw) {
     env.skills
         .extend(skills(&root.join("skills"), &Origin::User, true));
     env.commands
@@ -208,9 +246,13 @@ fn read_root(root: &Path, env: &mut Environment) {
         let Ok(text) = fs::read_to_string(&path) else {
             continue;
         };
-        let Ok(settings) = serde_json::from_str::<Value>(&text) else {
-            env.findings
-                .push(finding("CFG-01", Severity::Error, name, Some(&path), None));
+        let value = serde_json::from_str::<Value>(&text).ok();
+        raw.settings.push(SettingsFile {
+            name,
+            path: path.clone(),
+            value: value.clone(),
+        });
+        let Some(settings) = value else {
             continue;
         };
         if let Some(map) = settings.get("enabledPlugins").and_then(Value::as_object) {
@@ -243,15 +285,7 @@ fn read_root(root: &Path, env: &mut Environment) {
             n.starts_with("settings.json.") && n.ends_with(".bak")
         })
         .count();
-    if backups > MANY_BACKUPS {
-        env.findings.push(finding(
-            "CFG-03",
-            Severity::Info,
-            "settings.json",
-            Some(&root.join("settings.json")),
-            Some(backups.to_string()),
-        ));
-    }
+    raw.backups.push((root.join("settings.json"), backups));
 
     read_plugins(root, &enabled, env);
     read_memory(root, env);
@@ -302,7 +336,6 @@ fn read_plugins(root: &Path, enabled: &BTreeMap<String, bool>, env: &mut Environ
         let on = enabled.get(id).copied().unwrap_or(false);
         let origin = Origin::Plugin(id.clone());
         let path = installed.get(id);
-        let exists = path.is_some_and(|p| p.is_dir());
         let mut plugin = Plugin {
             id: id.clone(),
             name: name.to_owned(),
@@ -318,20 +351,6 @@ fn read_plugins(root: &Path, enabled: &BTreeMap<String, bool>, env: &mut Environ
             hooks: 0,
             mcp_servers: 0,
         };
-        match path {
-            None if on => env
-                .findings
-                .push(finding("PLG-01", Severity::Error, id, None, None)),
-            Some(p) if !exists => {
-                env.findings
-                    .push(finding("PLG-02", Severity::Error, id, Some(p), None))
-            }
-            Some(p) if !on => {
-                env.findings
-                    .push(finding("PLG-03", Severity::Info, id, Some(p), None))
-            }
-            _ => {}
-        }
         if let Some(dir) = path.filter(|p| p.is_dir()) {
             plugin.description = fs::read_to_string(dir.join(".claude-plugin").join("plugin.json"))
                 .ok()
@@ -451,8 +470,15 @@ fn item(path: &Path, origin: &Origin, active: bool) -> Option<Item> {
 }
 
 /// Allowlisted top-level `key: value` pairs of a `---` block at the start.
-/// Quoted values are unquoted; block scalars and lists are joined into one line.
 pub fn frontmatter(text: &str) -> BTreeMap<String, String> {
+    let mut out = all_fields(text);
+    out.retain(|k, _| FRONTMATTER_KEYS.contains(&k.as_str()));
+    out
+}
+
+/// Every top-level pair, for the check only: most of them must not be shown.
+/// Quoted values are unquoted; block scalars and lists are joined into one line.
+pub(crate) fn all_fields(text: &str) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     let mut lines = text.lines();
     if lines.next().map(str::trim_end) != Some("---") {
@@ -472,15 +498,17 @@ pub fn frontmatter(text: &str) -> BTreeMap<String, String> {
         let key = key.trim();
         let value = value.trim();
         let mut parts: Vec<String> = vec![];
-        while i < block.len() && (block[i].starts_with([' ', '\t']) || block[i].trim().is_empty()) {
+        // A list may start at the left edge.
+        while i < block.len()
+            && (block[i].starts_with([' ', '\t'])
+                || block[i].trim().is_empty()
+                || (value.is_empty() && block[i].starts_with("- ")))
+        {
             let l = block[i].trim();
             if !l.is_empty() {
                 parts.push(l.trim_start_matches("- ").to_owned());
             }
             i += 1;
-        }
-        if !FRONTMATTER_KEYS.contains(&key) {
-            continue;
         }
         let value = if matches!(value, "" | ">" | "|" | ">-" | "|-" | ">+" | "|+") {
             let sep = if value.is_empty() { ", " } else { " " };
@@ -522,6 +550,7 @@ pub(crate) fn hooks(
     };
     for (event, groups) in events {
         for group in groups.as_array().into_iter().flatten() {
+            let raw_matcher = group.get("matcher").cloned();
             let matcher = group
                 .get("matcher")
                 .and_then(Value::as_str)
@@ -551,7 +580,9 @@ pub(crate) fn hooks(
                         .as_ref()
                         .and_then(|(_, p)| p.as_ref())
                         .is_some_and(|p| !p.exists()),
-                    command,
+                    program_path: Hidden(program.and_then(|(_, p)| p)),
+                    handler: Hidden(h.clone()),
+                    raw_matcher: Hidden(raw_matcher.clone()),
                 });
             }
         }
@@ -561,7 +592,10 @@ pub(crate) fn hooks(
 
 /// The program of a shell command: its file name, and its path when that is
 /// absolute (after `${CLAUDE_PLUGIN_ROOT}` and `~`). Leading `VAR=value` words are skipped.
-fn program_of(command: &str, plugin_root: Option<&Path>) -> Option<(String, Option<PathBuf>)> {
+pub(crate) fn program_of(
+    command: &str,
+    plugin_root: Option<&Path>,
+) -> Option<(String, Option<PathBuf>)> {
     let mut rest = command.trim_start();
     loop {
         let (word, after) = first_word(rest)?;
@@ -660,200 +694,38 @@ fn mcp_server(name: &str, def: &Value, origin: &Origin, active: bool) -> McpServ
             .and_then(Value::as_object)
             .map(|m| m.keys().cloned().collect())
             .unwrap_or_default(),
+        plain_http: url.is_some_and(is_plain_http),
+        endpoint: Hidden(match url {
+            Some(u) => u.trim_end_matches('/').to_owned(),
+            None => format!(
+                "{} {}",
+                def.get("command").and_then(Value::as_str).unwrap_or(""),
+                def.get("args").unwrap_or(&Value::Null)
+            ),
+        }),
     }
 }
 
+/// Unencrypted, and not only between two programs on this machine.
+pub(crate) fn is_plain_http(url: &str) -> bool {
+    url.get(..7)
+        .is_some_and(|s| s.eq_ignore_ascii_case("http://"))
+        && !url.starts_with("http://[::1]")
+        && host_of(url).is_some_and(|h| {
+            h != "localhost"
+                && !h.ends_with(".localhost")
+                && !h.starts_with("127.")
+                && !h.contains('$')
+        })
+}
+
 /// `https://user:pw@mcp.example.com:8443/path?q` → `mcp.example.com`.
-fn host_of(url: &str) -> Option<String> {
+pub(crate) fn host_of(url: &str) -> Option<String> {
     let rest = url.split_once("://").map_or(url, |(_, r)| r);
     let authority = rest.split(['/', '?', '#']).next()?;
     let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
     let host = host.split(':').next()?;
     (!host.is_empty()).then(|| host.to_owned())
-}
-
-fn check(env: &mut Environment) {
-    let mut f = std::mem::take(&mut env.findings);
-    for s in &env.skills {
-        let file = Some(PathBuf::from(&s.path));
-        if s.description.is_none() {
-            f.push(finding(
-                "SKL-01",
-                Severity::Error,
-                &s.name,
-                file.as_deref(),
-                None,
-            ));
-        }
-        let folder = Path::new(&s.path)
-            .parent()
-            .map(file_name)
-            .unwrap_or_default();
-        if s.fields.get("name").is_some_and(|n| *n != folder) {
-            f.push(finding(
-                "SKL-02",
-                Severity::Info,
-                &s.name,
-                file.as_deref(),
-                Some(folder),
-            ));
-        }
-        if let Some(d) = &s.description
-            && d.chars().count() > LONG_DESCRIPTION
-        {
-            f.push(finding(
-                "SKL-03",
-                Severity::Warning,
-                &s.name,
-                file.as_deref(),
-                Some(d.chars().count().to_string()),
-            ));
-        }
-    }
-    let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
-    for s in env.skills.iter().filter(|s| s.active) {
-        *seen.entry(s.name.as_str()).or_default() += 1;
-    }
-    for (name, n) in seen.into_iter().filter(|(_, n)| *n > 1) {
-        f.push(finding(
-            "SKL-04",
-            Severity::Warning,
-            name,
-            None,
-            Some(n.to_string()),
-        ));
-    }
-    for c in &env.commands {
-        if c.bytes > LARGE_COMMAND_BYTES {
-            f.push(finding(
-                "CMD-01",
-                Severity::Warning,
-                &c.name,
-                Some(Path::new(&c.path)),
-                Some(c.bytes.to_string()),
-            ));
-        }
-    }
-    for a in &env.agents {
-        if a.description.is_none() || !a.fields.contains_key("name") {
-            f.push(finding(
-                "AGT-01",
-                Severity::Error,
-                &a.name,
-                Some(Path::new(&a.path)),
-                None,
-            ));
-        }
-    }
-    let mut same: BTreeMap<(String, Option<String>, String), usize> = BTreeMap::new();
-    for h in env.hooks.iter().filter(|h| h.active) {
-        if h.missing {
-            f.push(finding(
-                "HOOK-01",
-                Severity::Warning,
-                &format!("{} · {}", h.event, h.program.clone().unwrap_or_default()),
-                Some(Path::new(&h.file)),
-                None,
-            ));
-        }
-        if !h.command.trim().is_empty() {
-            *same
-                .entry((h.event.clone(), h.matcher.clone(), h.command.clone()))
-                .or_default() += 1;
-        }
-    }
-    for ((event, matcher, command), n) in same.into_iter().filter(|(_, n)| *n > 1) {
-        let program = program_of(&command, None)
-            .map(|(p, _)| p)
-            .unwrap_or_default();
-        let subject = match matcher {
-            Some(m) => format!("{event} ({m}) · {program}"),
-            None => format!("{event} · {program}"),
-        };
-        f.push(finding(
-            "HOOK-02",
-            Severity::Warning,
-            &subject,
-            None,
-            Some(n.to_string()),
-        ));
-    }
-    let mut servers: BTreeMap<&str, usize> = BTreeMap::new();
-    for s in env.mcp_servers.iter().filter(|s| s.active) {
-        *servers.entry(s.name.as_str()).or_default() += 1;
-    }
-    for (name, n) in servers.into_iter().filter(|(_, n)| *n > 1) {
-        f.push(finding(
-            "MCP-01",
-            Severity::Warning,
-            name,
-            None,
-            Some(n.to_string()),
-        ));
-    }
-    let lists: BTreeMap<&str, BTreeSet<&str>> =
-        env.permissions.iter().fold(BTreeMap::new(), |mut m, p| {
-            m.entry(p.list.as_str())
-                .or_default()
-                .insert(p.rule.as_str());
-            m
-        });
-    let allow = lists.get("allow").cloned().unwrap_or_default();
-    for other in ["ask", "deny"] {
-        for rule in lists.get(other).into_iter().flatten() {
-            if allow.contains(rule) {
-                f.push(finding(
-                    "CFG-02",
-                    Severity::Warning,
-                    rule,
-                    None,
-                    Some(other.to_owned()),
-                ));
-            }
-        }
-    }
-    for m in &env.memory {
-        match m.kind {
-            MemoryKind::Global | MemoryKind::Rule if m.chars > LARGE_MEMORY_CHARS => {
-                f.push(finding(
-                    "MEM-01",
-                    Severity::Warning,
-                    &m.name,
-                    Some(Path::new(&m.path)),
-                    Some(m.chars.to_string()),
-                ))
-            }
-            MemoryKind::AutoMemory if m.lines > MEMORY_INDEX_LINES => f.push(finding(
-                "MEM-02",
-                Severity::Warning,
-                &m.name,
-                Some(Path::new(&m.path)),
-                Some(m.lines.to_string()),
-            )),
-            _ => {}
-        }
-    }
-    f.sort_by(|a, b| (a.severity, &a.rule, &a.subject).cmp(&(b.severity, &b.rule, &b.subject)));
-    let errors = f.iter().filter(|x| x.severity == Severity::Error).count() as u32;
-    let warnings = f.iter().filter(|x| x.severity == Severity::Warning).count() as u32;
-    env.score = 100u32.saturating_sub(errors * 10 + warnings * 3);
-    env.findings = f;
-}
-
-fn finding(
-    rule: &str,
-    severity: Severity,
-    subject: &str,
-    file: Option<&Path>,
-    detail: Option<String>,
-) -> Finding {
-    Finding {
-        rule: rule.to_owned(),
-        severity,
-        subject: subject.to_owned(),
-        file: file.map(|p| p.display().to_string()),
-        detail,
-    }
 }
 
 pub(crate) fn dirs(dir: &Path) -> Vec<PathBuf> {

@@ -1,5 +1,6 @@
 //! Environment (T-0016): inventory and check of an approved Claude folder.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
@@ -161,13 +162,13 @@ fn the_check_finds_each_planted_mistake_and_scores_them() {
         .map(|f| (f.rule.as_str(), f.severity))
         .collect();
     for (rule, sev) in [
-        ("SKL-01", Severity::Error),
+        ("SKL-01", Severity::Warning),
         ("AGT-01", Severity::Error),
         ("PLG-01", Severity::Error),
         ("PLG-02", Severity::Error),
         ("CFG-01", Severity::Error),
         ("SKL-02", Severity::Info),
-        ("SKL-04", Severity::Warning),
+        ("SKL-04", Severity::Info),
         ("CMD-01", Severity::Warning),
         ("HOOK-01", Severity::Warning),
         ("HOOK-02", Severity::Warning),
@@ -183,12 +184,13 @@ fn the_check_finds_each_planted_mistake_and_scores_them() {
             .all(|w| w[0].severity <= w[1].severity),
         "errors first"
     );
-    let errors = rules.iter().filter(|(_, s)| *s == Severity::Error).count() as u32;
-    let warnings = rules
-        .iter()
-        .filter(|(_, s)| *s == Severity::Warning)
-        .count() as u32;
-    assert_eq!(env.score, 100u32.saturating_sub(errors * 10 + warnings * 3));
+    // A rule counts once, however many places it hits.
+    let count = |sev| {
+        let ids: BTreeSet<&str> = rules.iter().filter(|r| r.1 == sev).map(|r| r.0).collect();
+        ids.len() as u32
+    };
+    let lost = count(Severity::Error) * 10 + count(Severity::Warning) * 3;
+    assert_eq!(env.score, 100u32.saturating_sub(lost));
 }
 
 #[test]
