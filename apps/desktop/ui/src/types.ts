@@ -829,7 +829,11 @@ export interface RegistryEntry {
   cwd: string | null;
   version: string | null;
   kind: string | null;
+  /** Set when tracr can bring its terminal tab to the front. */
+  terminal: "terminal" | "iterm2" | "ghostty" | null;
 }
+/** What came of a jump to a terminal tab. */
+export type Jump = "done" | "not_found" | "not_allowed";
 export interface SessionStat {
   native_session_id: string;
   session_id: string;

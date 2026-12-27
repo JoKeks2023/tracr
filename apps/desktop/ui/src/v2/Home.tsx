@@ -82,6 +82,7 @@ function SessionCard({
   waiting,
   fleetAt,
   onOpen,
+  onError,
 }: {
   s: SessionDay;
   view: DayAgents;
@@ -93,6 +94,7 @@ function SessionCard({
   /** When the fleet figures were read: the cache life is counted from then. */
   fleetAt: number;
   onOpen: () => void;
+  onError: (text: string) => void;
 }) {
   const models = [...new Set(s.usage.filter((u) => u.identified).map((u) => modelName(u.model)))];
   const subs = s.actors.filter((a) => a.actor_kind === "known").length;
@@ -104,6 +106,16 @@ function SessionCard({
   const ttl = stat ? fleetAt + stat.cache_ttl_left_ms - now : null;
   const cacheLeft = ttl === null ? null : Math.round(ttl / 1000) * 1000;
   const resumable = !!reg?.cwd && !reg?.alive;
+  const [jumping, setJumping] = useState(false);
+  const toTerminal = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setJumping(true);
+    void api
+      .showTerminal(s.native_session_id)
+      .then((j) => j !== "done" && onError(t(j === "not_allowed" ? "jumpNotAllowed" : "jumpNotFound")))
+      .catch((x) => onError(errorText(x)))
+      .finally(() => setJumping(false));
+  };
   const copyResume = (e: React.MouseEvent) => {
     e.stopPropagation();
     const cmd = `cd '${(reg!.cwd ?? "").replace(/'/g, "'\\''")}' && claude --resume ${s.native_session_id}`;
@@ -142,6 +154,12 @@ function SessionCard({
         {stat?.cost_last_hour_nano ? <span className="mono vnote" title={t("costPerHour")}>${(stat.cost_last_hour_nano / 1e9).toFixed(2)}/h</span> : null}
         <span className="mono">{s.cost.amount_nano === null ? "—" : estimate(s.cost, view.cost.pricing.currency)}</span>
       </div>
+      {reg?.alive && reg.terminal && (
+        <div className="card-actions">
+          {/* Enter on the button must not open the card as well. */}
+          <button className="btn s" onClick={toTerminal} onKeyDown={(e) => e.stopPropagation()} disabled={jumping}>{t("toTerminal")}</button>
+        </div>
+      )}
       {resumable && (
         <div className="card-actions">
           <button className="btn s" onClick={copyResume}>{copied ? t("copied") : t("copyResume")}</button>
@@ -367,24 +385,24 @@ export function Home({
         {hooks?.installed && (
           <section className="col" aria-label={t("colWaiting")}>
             <h2><i className="sdot" style={{ background: "var(--bad)" }} />{t("colWaiting")} <em>{waiting.length}</em></h2>
-            {waiting.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} live={liveOf(s)} stat={statBy.get(s.native_session_id)} reg={regOf(s)} waiting onOpen={() => onOpenSession(s.session_id)} />)}
+            {waiting.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} live={liveOf(s)} stat={statBy.get(s.native_session_id)} reg={regOf(s)} waiting onOpen={() => onOpenSession(s.session_id)} onError={onError} />)}
             {waiting.length === 0 && <p className="vnote">{t("needNone")}</p>}
           </section>
         )}
         <section className="col" aria-label={t("colActive")}>
           <h2><i className="sdot collecting" />{registry || hooks?.installed ? t("colRunning") : t("colActive")} <em>{active.length}</em></h2>
-          {active.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} live={liveOf(s)} stat={statBy.get(s.native_session_id)} reg={regOf(s)} onOpen={() => onOpenSession(s.session_id)} />)}
+          {active.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} live={liveOf(s)} stat={statBy.get(s.native_session_id)} reg={regOf(s)} onOpen={() => onOpenSession(s.session_id)} onError={onError} />)}
           {active.length === 0 && <p className="vnote">{t("boardNone")}</p>}
         </section>
         {registry && (
           <section className="col" aria-label={t("colReady")}>
             <h2><i className="sdot" style={{ background: "var(--info)" }} />{t("colReady")} <em>{ready.length}</em></h2>
-            {ready.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} live={liveOf(s)} stat={statBy.get(s.native_session_id)} reg={regOf(s)} onOpen={() => onOpenSession(s.session_id)} />)}
+            {ready.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} live={liveOf(s)} stat={statBy.get(s.native_session_id)} reg={regOf(s)} onOpen={() => onOpenSession(s.session_id)} onError={onError} />)}
           </section>
         )}
         <section className="col" aria-label={t("colEarlier")}>
           <h2><i className="sdot" />{t("colEarlier")} <em>{sum.sessions.length - active.length - waiting.length - ready.length}</em></h2>
-          {earlier.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} stat={statBy.get(s.native_session_id)} reg={regOf(s)} onOpen={() => onOpenSession(s.session_id)} />)}
+          {earlier.map((s) => <SessionCard key={s.session_id} s={s} view={view} now={now} fleetAt={fleetAt} stat={statBy.get(s.native_session_id)} reg={regOf(s)} onOpen={() => onOpenSession(s.session_id)} onError={onError} />)}
         </section>
       </div>
 
