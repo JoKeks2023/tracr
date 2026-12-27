@@ -586,12 +586,18 @@ export function Settings({
         )}
 
         {pane === "look" && (
-          <Panel title={t("lookColours")}>
+          <Panel title={t("lookTitle")}>
             <Row label={t("lookColours")} note={t("lookNote")}>
               <div className="seg" role="group" aria-label={t("lookColours")}>
                 {(["system", "light", "dark"] as const).map((a) => (
                   <button key={a} aria-pressed={prefs.appearance === a} onClick={() => setPrefs({ appearance: a })}>{t(`look_${a}`)}</button>
                 ))}
+              </div>
+            </Row>
+            <Row label={t("lookIcon")}>
+              <div className="seg" role="group" aria-label={t("lookIcon")}>
+                <button aria-pressed={!prefs.plainIcon} onClick={() => setPrefs({ plainIcon: false })}>{t("lookIconColour")}</button>
+                <button aria-pressed={prefs.plainIcon} onClick={() => setPrefs({ plainIcon: true })}>{t("lookIconPlain")}</button>
               </div>
             </Row>
           </Panel>

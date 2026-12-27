@@ -825,6 +825,7 @@ export interface QuotaPrefs {
   show_automated: boolean;
   jump_shortcut: JumpShortcut;
   appearance: Appearance;
+  plain_icon: boolean;
 }
 /** Sound, quiet hours (full hours of this Mac's clock) and muted projects of the notices. */
 export interface NoticePrefs {

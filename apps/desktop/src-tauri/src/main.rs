@@ -26,6 +26,7 @@ use tracr_app::runtime::{Refreshed, Runtime, RuntimeStatus};
 use tracr_app::terminal::Jump;
 use tracr_app::{App, Reader, RootKind, SystemClock, default_data_dir, proposed_provider_roots};
 
+mod mark;
 mod notice;
 
 const CLIENT: &str = "tracr-desktop";
@@ -727,11 +728,25 @@ async fn set_quota_prefs(
         return Err(e);
     }
     quota::save_prefs(&dir, &prefs).map_err(err)?;
+    if old.plain_icon != prefs.plain_icon {
+        set_tray_icon(&app, prefs.plain_icon);
+    }
     if old.appearance != prefs.appearance {
         set_appearance(&app, prefs.appearance);
     }
     quota_tick(&app, None); // show the change at once
     Ok(())
+}
+
+fn set_tray_icon(app: &tauri::AppHandle, plain: bool) {
+    let Some(tray) = app.tray_by_id("tracr") else {
+        return;
+    };
+    let _ = if plain {
+        tray.set_icon_templated(Some(mark::icon()))
+    } else {
+        tray.set_icon(app.default_window_icon().cloned())
+    };
 }
 
 /// For the whole app: the pages follow it like a change of the system, and so
@@ -2093,6 +2108,11 @@ fn main() {
                 tray = tray.icon(icon.clone());
             }
             tray.build(app)?;
+            if let Ok(dir) = app.state::<Ctx>().dir()
+                && quota::load_prefs(&dir).plain_icon
+            {
+                set_tray_icon(app.handle(), true);
+            }
             refresh_tray(app.handle());
             // Development aid: open the popover at once, without clicking the icon.
             if std::env::var_os("TRACR_SHOW_POPOVER").is_some() {

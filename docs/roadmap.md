@@ -70,7 +70,7 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 - Update inside the app, check can be switched off
 - Share card of a session as an image, without text from the transcript
 - Choose light or dark in the settings: done, [T-0072](tasks/T-0072_appearance/04_impl_report.md)
-- Single-colour menu bar icon
+- Single-colour menu bar icon: done as a choice, [T-0075](tasks/T-0075_tray-icon/04_impl_report.md)
 
 ## Only in tracr, and staying
 Your own working time, timer, corrections and day review; bindings, targets and cost per issue; plan limits with a forecast; Codex; CSV export; the Intel build. Still open there: GitHub and Huly context, finalizing and deleting, Windows ([mvp.md](mvp.md)).
