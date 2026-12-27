@@ -16,7 +16,7 @@ tauri = { version = "2", features = ["tray-icon", "macos-private-api"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-notification = "2"
-tracr-app = { version = "0.13.0", path = "../../../crates/tracr-app" }
+tracr-app = { version = "0.14.0", path = "../../../crates/tracr-app" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6.2"
