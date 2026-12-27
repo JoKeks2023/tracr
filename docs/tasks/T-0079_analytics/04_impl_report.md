@@ -20,7 +20,7 @@
 - Codex does not state cache writes. The number of such requests is written below the figures, and the sums are marked "≥".
 - Weeks and months show no session count: a session on two days would count twice.
 - The projects page marks a cost "≥" when a session contains one of Claude Code's own `<synthetic>` messages (no tokens, no price); the analytics leave these out. The amount is the same, the mark is not.
-- Not added: a command in the palette, a menu item and a shortcut.
+- In the command palette, without a menu item or a shortcut.
 
 ## Validation (2026-12-27)
 - `tests/analytics.rs`: days add up to the totals, projects add up to all, each project equals the projects page, unpriced stays unpriced, the request past midnight. `tests/breakdown.rs`: the project filter. fmt, clippy, 324 tests, check of the desktop crate, type check, UI build: pass.
