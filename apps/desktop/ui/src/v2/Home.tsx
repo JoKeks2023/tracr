@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, errorText } from "../api";
-import { agentHint, agentSum, agentTime, ago, mergeCost, sessionsN, subagentsN, compact, dayLabel, duration, estimate, hhmm, intervals, modelName, providerName, sessionTokens, spanLabel } from "../format";
+import { agentHint, agentSum, agentTime, ago, mergeCost, sessionsN, subagentsN, compact, dayLabel, duration, estimate, hhmm, intervals, modelName, providerName, sessionTokens, spanLabel, toolName } from "../format";
 import { t } from "../i18n";
 import { shiftAnchor } from "../nav";
 import type { DayAgents, Fleet, AutostartView, HooksView, Latest, Limits, LiveSession, RegistryEntry, SessionDay, SessionList, SessionStat } from "../types";
@@ -75,12 +75,6 @@ function spanText(ms: number): string {
 /** How long something has lasted: a state, a call. */
 function lasting(ms: number): string {
   return ms < 60_000 ? t("underMinute") : spanText(ms);
-}
-
-/** `mcp__server__tool` as a person would write it. */
-function toolName(name: string): string {
-  const m = /^mcp__(.+?)__(.+)$/.exec(name);
-  return m ? `${m[1]} · ${m[2]}` : name;
 }
 
 /** What the session is doing and since when. The hooks say it best, then Claude's registry; else when it last did something. */

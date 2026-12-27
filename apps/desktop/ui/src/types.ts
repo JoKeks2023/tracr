@@ -706,6 +706,32 @@ export interface Decided {
   category: string | null;
   calls: number;
 }
+export interface ToolUse {
+  name: string;
+  kind: string;
+  calls: number;
+  /** Calls whose transcripts state how they ended. */
+  known: number;
+  failed: number;
+  blocked: number;
+  refused: number;
+  timed: number;
+  median_ms: number | null;
+  longest_ms: number | null;
+  days: number[];
+  session_count: number;
+  sessions: { session_id: string; day: string; calls: number; failed: number }[];
+}
+
+/** How the tools were used in a period, over all sessions. */
+export interface RangeTools {
+  sessions: number;
+  unsupported: number;
+  unreadable: number;
+  days: string[];
+  tools: ToolUse[];
+}
+
 export interface RangePermissions {
   /** Claude Code sessions. */
   sessions: number;

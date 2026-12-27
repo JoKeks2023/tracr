@@ -7,6 +7,7 @@ const LABEL: Record<Area, Parameters<typeof t>[0]> = {
   today: "today",
   projects: "areaProjects",
   sessions: "railSessions",
+  tools: "tabTools",
   worktime: "railWorktime",
   limits: "railLimits",
   plans: "setupPlans",

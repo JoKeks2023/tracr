@@ -2,8 +2,8 @@ import { locale } from "./i18n";
 
 /** The places in the sidebar. Order is the sidebar's order. */
 export type Tool = "plans" | "hooks" | "commands" | "mcp" | "skills" | "agents" | "plugins" | "memory" | "canon" | "permissions" | "check";
-export type Area = "today" | "projects" | "sessions" | "worktime" | "limits" | "settings" | Tool;
-export const MAIN: Area[] = ["today", "projects", "sessions", "worktime", "limits", "plans"];
+export type Area = "today" | "projects" | "sessions" | "tools" | "worktime" | "limits" | "settings" | Tool;
+export const MAIN: Area[] = ["today", "projects", "sessions", "tools", "worktime", "limits", "plans"];
 /** How the agents are set up. */
 export const TOOLS: Tool[] = ["hooks", "commands", "mcp", "skills", "agents", "plugins", "memory", "canon", "permissions", "check"];
 export const isTool = (a: Area): a is Tool => a === "plans" || (TOOLS as Area[]).includes(a);

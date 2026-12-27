@@ -139,6 +139,12 @@ export function ago(ms: number, now: number): string {
   return h < 24 ? t("agoHour", { n: h }) : t("agoDay", { n: Math.floor(h / 24) });
 }
 
+/** `mcp__server__tool` as a person would write it. */
+export function toolName(name: string): string {
+  const m = /^mcp__(.+?)__(.+)$/.exec(name);
+  return m ? `${m[1]} · ${m[2]}` : name;
+}
+
 export const sessionsN = (n: number): string => (n === 1 ? t("sessionOne") : t("sessionCount", { n }));
 export const branchesN = (n: number): string => (n === 1 ? t("branchOne") : t("branchesN", { n }));
 export const subagentsN = (n: number): string => (n === 1 ? t("subagentOne") : t("subagentCount", { n }));

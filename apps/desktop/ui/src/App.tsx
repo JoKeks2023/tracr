@@ -26,6 +26,7 @@ import { RootsPicker } from "./RootsPicker";
 import { SessionSheet } from "./SessionSheet";
 import { Settings } from "./v2/Settings";
 import { SetupPage, TOOL_TITLE } from "./v2/Setup";
+import { ToolsPage } from "./v2/Tools";
 import { Timeline } from "./Timeline";
 import { Toast } from "./Toast";
 import { compact } from "./format";
@@ -340,6 +341,7 @@ export function App() {
     { id: "limits", label: t("cmdGoLimits"), hint: "⌘4", run: () => setArea("limits") },
     { id: "sessions", label: t("railSessions"), hint: "", run: () => setArea("sessions") },
     { id: "check", label: t("envCheck"), hint: "⌘5", run: () => setArea("check") },
+    { id: "tools", label: t("tabTools"), hint: "", run: () => setArea("tools") },
     ...(["plans", "hooks", "commands", "mcp", "skills", "agents", "plugins", "memory", "canon", "permissions"] as const).map((a) => ({ id: a, label: t(TOOL_TITLE[a]), hint: "", run: () => setArea(a) })),
     { id: "settings", label: t("settings"), hint: "⌘,", run: () => setArea("settings") },
     ...(days.length > 0 ? [{ id: "export", label: t("exportCsv"), hint: "⌘E", run: () => setExporting(true) }] : []),
@@ -410,6 +412,8 @@ export function App() {
             period={{ label: periodLabel(scope, anchor), scope, onScope: setScope, canPrev: !oldest || from > oldest, canNext: to < today, onShift: shiftPeriod }}
           />
         )}
+
+        {area === "tools" && <ToolsPage onOpenSession={openSession} onError={reportError} />}
 
         {isTool(area) && status && (
           <SetupPage tool={area} onTool={setArea} status={status} onOpenSession={openSession} onError={reportError} onApproved={() => void api.status().then(setStatus)} />

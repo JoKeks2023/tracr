@@ -64,7 +64,7 @@ function byCall(o: SessionOutcomes | null): Map<string, Outcome> | null {
 export const OUTCOME_LABEL = { failed: "outFailed", blocked: "outBlocked", refused: "outRefused" } as const;
 
 type Category = "read" | "write" | "exec" | "agent" | "mcp" | "other";
-const CAT_LABEL = { read: "catRead", write: "catWrite", exec: "catExec", agent: "catAgent", mcp: "catMcp", other: "catOther" } as const;
+export const CAT_LABEL = { read: "catRead", write: "catWrite", exec: "catExec", agent: "catAgent", mcp: "catMcp", other: "catOther" } as const;
 const CATEGORIES: Category[] = ["read", "write", "exec", "agent", "mcp", "other"];
 
 export function toolCategory(name: string, kind: string): Category {

@@ -42,6 +42,7 @@ pub mod secrets;
 pub mod setup;
 pub mod targets;
 pub mod terminal;
+pub mod tools;
 pub mod trace;
 mod transcripts;
 
@@ -1035,6 +1036,28 @@ impl Reader {
             &self.provider_paths()?,
             &ids,
             self.range_bounds(from, to)?,
+        )
+    }
+
+    /// Calls, how they ended and how long they took, by tool, for a range of
+    /// days (T-0081). Reads the transcripts of all its sessions, never stored.
+    pub fn range_tools(&self, from: &str, to: &str) -> Result<tools::RangeTools> {
+        let list = self.sessions(from, to)?.sessions;
+        let ids: Vec<String> = list.into_iter().map(|s| s.session_id).collect();
+        let (mut day, last): (jiff::civil::Date, jiff::civil::Date) = (from.parse()?, to.parse()?);
+        let mut days = Vec::new();
+        while day <= last {
+            let name = day.to_string();
+            let bounds = self.range_bounds(&name, &name)?;
+            days.push((name, bounds));
+            day = day.tomorrow()?;
+        }
+        tools::tools(
+            &self.conn,
+            &self.derived()?,
+            &self.provider_paths()?,
+            &ids,
+            &days,
         )
     }
 
