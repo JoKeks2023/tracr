@@ -867,6 +867,20 @@ async fn hooks_set(ctx: tauri::State<'_, Ctx>, install: bool) -> Result<(), Stri
     tracr_app::hooks::install(&dir, &settings, &cli, now_ms()).map_err(err)
 }
 
+/// The safeguards and which of their rules are in Claude Code's settings.
+#[tauri::command]
+async fn safeguards(
+    ctx: tauri::State<'_, Ctx>,
+) -> Result<Vec<tracr_app::hardening::Safeguard>, String> {
+    tracr_app::hardening::state(&ctx.dir()?, &claude_settings()?).map_err(err)
+}
+
+/// Switches one safeguard on or off (a copy of the settings is made first).
+#[tauri::command]
+async fn safeguard_set(ctx: tauri::State<'_, Ctx>, id: String, on: bool) -> Result<(), String> {
+    tracr_app::hardening::set(&ctx.dir()?, &claude_settings()?, &id, on, now_ms()).map_err(err)
+}
+
 #[tauri::command]
 async fn analytics(
     ctx: tauri::State<'_, Ctx>,
@@ -2111,6 +2125,8 @@ fn main() {
             analytics,
             hooks_state,
             hooks_set,
+            safeguards,
+            safeguard_set,
             autostart_state,
             autostart_set,
             get_quota_prefs,

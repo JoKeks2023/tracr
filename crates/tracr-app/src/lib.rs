@@ -20,6 +20,7 @@ pub mod environment;
 pub mod export;
 pub mod files;
 pub mod fleet;
+pub mod hardening;
 pub mod health;
 pub mod hookruns;
 pub mod hooks;

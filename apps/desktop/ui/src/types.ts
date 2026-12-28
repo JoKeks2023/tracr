@@ -741,6 +741,13 @@ export interface RangeTools {
   tools: ToolUse[];
 }
 
+export type SafeguardId = "env_files" | "ssh_keys" | "access_data" | "force_push" | "lost_changes" | "delete" | "admin";
+/** A group of permission rules; `ours`: tracr added the rule and can remove it. */
+export interface Safeguard {
+  id: SafeguardId;
+  list: "deny" | "ask";
+  rules: { rule: string; set: boolean; ours: boolean }[];
+}
 export interface RangePermissions {
   /** Claude Code sessions. */
   sessions: number;

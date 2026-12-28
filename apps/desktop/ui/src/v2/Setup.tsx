@@ -10,6 +10,7 @@ import { Asked } from "./Asked";
 import { DocumentView } from "./Document";
 import { HealthView } from "./Health";
 import { Repos } from "./Repos";
+import { Safeguards } from "./Safeguards";
 import { Secrets } from "./Secrets";
 import { Facts, dateLabel, kb, num, originLabel } from "./setupParts";
 
@@ -284,6 +285,7 @@ export function SetupPage({ tool, onTool, status, onApproved, onOpenSession, onE
       case "permissions":
         return [
           { key: "asked", title: t("permRecent"), sub: t("permRecentSub"), body: () => <Asked /> },
+          { key: "safeguards", title: t("sgTitle"), sub: t("sgSub"), body: () => <Safeguards onChanged={load} /> },
           ...(["allow", "ask", "deny"] as const).map((list): Entry => {
             const rules = env.permissions.filter((p) => p.list === list);
             return {

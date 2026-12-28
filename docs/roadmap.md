@@ -66,7 +66,7 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 ## Stage 5: change the setup
 | Item | Today |
 |---|---|
-| Hardening baseline: permission rules, hooks, trusted sources, drift checks, revert and uninstall | missing |
+| Hardening baseline: permission rules, hooks, trusted sources, drift checks, revert and uninstall | partly: seven groups of permission rules, each added and taken back with a click (T-0085); hooks and trusted sources are missing |
 | Agent routing: agents for cheaper models, revert and uninstall | missing |
 | Switch canon on and off per project | missing |
 
