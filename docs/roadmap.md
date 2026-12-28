@@ -67,7 +67,7 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 | Item | Today |
 |---|---|
 | Hardening baseline: permission rules, hooks, trusted sources, drift checks, revert and uninstall | partly: seven groups of permission rules, each added and taken back with a click (T-0085); hooks and trusted sources are missing |
-| Agent routing: agents for cheaper models, revert and uninstall | missing |
+| Agent routing: agents for cheaper models, revert and uninstall | done in another way: the default model for subagents and the model of your own agents can be chosen and taken back, next to what they cost, [T-0086](tasks/T-0086_agent-models/04_impl_report.md); tracr brings no agents of its own |
 | Switch canon on and off per project | missing |
 
 ## Any time

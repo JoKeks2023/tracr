@@ -22,6 +22,8 @@ Pre-release. macOS (Apple Silicon and Intel).
 - **Claude asks tracr.** A read-only MCP server for times, sessions, cost and limits. Off by default; what tracr answers becomes part of that conversation. [T-0066]
 - **Appearance.** Light, dark or as the system; the menu bar icon in one colour. [T-0072, T-0075]
 
+- **Models of subagents.** What each subagent type ran on and cost, the default model for all of them, and the model of your own agents, changed with a dropdown and taken back with a click. [T-0086]
+
 ## Changed
 
 - *Setup* is gone as an area: its parts are the entries in the rail. The cost panels moved from *Limits* to *Analytics*.

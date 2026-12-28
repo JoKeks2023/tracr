@@ -38,6 +38,7 @@ pub mod projects;
 pub mod quota;
 pub mod report;
 pub mod review;
+pub mod routing;
 pub mod runtime;
 pub mod search;
 pub mod secrets;
@@ -1335,6 +1336,26 @@ impl Reader {
         let mut more = self.session_findings()?;
         more.extend(health::security::safeguards(&self.data_dir, &roots));
         Ok(environment::read_with(&roots, &self.repositories()?, more))
+    }
+
+    /// The models subagents run on, as the settings and the user's agent files state them (T-0086).
+    pub fn agent_models(&self, settings: &Path) -> Result<routing::Routing> {
+        routing::state(&self.data_dir, &self.config_paths()?, settings)
+    }
+
+    /// Changes the default model for subagents, or removes it.
+    pub fn set_default_agent_model(
+        &self,
+        settings: &Path,
+        to: Option<&str>,
+        now: i64,
+    ) -> Result<()> {
+        routing::set_default(&self.data_dir, settings, to, now)
+    }
+
+    /// Changes the model line of one of the user's own agents, or removes it.
+    pub fn set_agent_model(&self, path: &str, to: Option<&str>, now: i64) -> Result<()> {
+        routing::set_agent(&self.data_dir, &self.config_paths()?, path, to, now)
     }
 
     /// Sessions of the last 30 days worth a look; none before the first import.

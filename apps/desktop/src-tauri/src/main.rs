@@ -881,6 +881,31 @@ async fn safeguard_set(ctx: tauri::State<'_, Ctx>, id: String, on: bool) -> Resu
     tracr_app::hardening::set(&ctx.dir()?, &claude_settings()?, &id, on, now_ms()).map_err(err)
 }
 
+/// The models subagents run on.
+#[tauri::command]
+async fn agent_models(ctx: tauri::State<'_, Ctx>) -> Result<tracr_app::routing::Routing, String> {
+    Reader::open(&ctx.dir()?)
+        .and_then(|r| r.agent_models(&claude_settings().map_err(anyhow::Error::msg)?))
+        .map_err(err)
+}
+
+/// Sets or removes the model of one of your agents, or with no path the default
+/// of all subagents (a copy of the file is made first).
+#[tauri::command]
+async fn agent_model_set(
+    ctx: tauri::State<'_, Ctx>,
+    path: Option<String>,
+    model: Option<String>,
+) -> Result<(), String> {
+    let reader = Reader::open(&ctx.dir()?).map_err(err)?;
+    let to = model.as_deref();
+    match path {
+        Some(p) => reader.set_agent_model(&p, to, now_ms()),
+        None => reader.set_default_agent_model(&claude_settings()?, to, now_ms()),
+    }
+    .map_err(err)
+}
+
 #[tauri::command]
 async fn analytics(
     ctx: tauri::State<'_, Ctx>,
@@ -2127,6 +2152,8 @@ fn main() {
             hooks_set,
             safeguards,
             safeguard_set,
+            agent_models,
+            agent_model_set,
             autostart_state,
             autostart_set,
             get_quota_prefs,

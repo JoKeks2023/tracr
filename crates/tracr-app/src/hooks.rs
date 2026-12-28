@@ -167,14 +167,18 @@ pub(crate) fn read_settings(path: &Path) -> Result<Value> {
 /// Replaces the settings in one step. A link stays a link, and the file keeps
 /// its permissions: settings can hold secrets.
 pub(crate) fn write_atomically(path: &Path, v: &Value) -> Result<()> {
+    replace_file(path, &(serde_json::to_string_pretty(v)? + "\n"))
+}
+
+pub(crate) fn replace_file(path: &Path, text: &str) -> Result<()> {
     fs::create_dir_all(path.parent().context("settings dir")?)?;
     let real = path.canonicalize().unwrap_or_else(|_| path.to_owned());
-    let tmp = real.with_extension("json.tracr-tmp");
+    let tmp = real.with_extension("tracr-tmp");
     fs::write(&tmp, "")?;
     if let Ok(old) = fs::metadata(&real) {
         fs::set_permissions(&tmp, old.permissions())?;
     }
-    fs::write(&tmp, serde_json::to_string_pretty(v)? + "\n")?;
+    fs::write(&tmp, text)?;
     fs::rename(&tmp, &real)?;
     Ok(())
 }

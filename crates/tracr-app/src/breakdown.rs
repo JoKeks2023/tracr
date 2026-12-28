@@ -41,6 +41,17 @@ pub struct Breakdown {
     pub skill: Vec<Part>,
     pub mcp_server: Vec<Part>,
     pub agent: Vec<Part>,
+    /// The same by subagent type and model, without the main conversation.
+    pub agent_model: Vec<AgentModel>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AgentModel {
+    pub agent: String,
+    pub model: Option<String>,
+    pub requests: u32,
+    pub amount_nano: Option<i64>,
+    pub incomplete: u32,
 }
 
 /// The fields of an answer's record that matter here; its content is skipped.
@@ -140,12 +151,13 @@ pub fn breakdown(
         found.extend(f);
     }
     let mut stmt = derived.prepare(
-        "SELECT u.dedup_identity, c.amount_nano, COALESCE(c.status = 'priced', 0) FROM usage_record u
+        "SELECT u.dedup_identity, c.amount_nano, COALESCE(c.status = 'priced', 0), u.model FROM usage_record u
          LEFT JOIN cost_estimate c ON c.usage_id = u.id AND c.pricing_revision = ?2
          WHERE u.session_id = ?1 AND u.canonical = 1 AND u.identified = 1
            AND u.extent_start >= ?3 AND u.extent_start < ?4",
     )?;
     let (mut effort, mut skill, mut server, mut agent) = <(Split, Split, Split, Split)>::default();
+    let mut models: BTreeMap<String, Split> = BTreeMap::new();
     for id in supported {
         let mut rows = stmt.query(rusqlite::params![id, pricing.revision, start, end])?;
         while let Some(r) = rows.next()? {
@@ -160,11 +172,28 @@ pub fn breakdown(
             skill.add(&a.attribution_skill, nano, complete);
             server.add(&a.attribution_mcp_server, nano, complete);
             agent.add(&a.attribution_agent, nano, complete);
+            if let Some(name) = &a.attribution_agent {
+                let by = models.entry(name.clone()).or_default();
+                by.add(&r.get(3)?, nano, complete);
+            }
         }
     }
     out.effort = effort.parts();
     out.skill = skill.parts();
     out.mcp_server = server.parts();
     out.agent = agent.parts();
+    for (agent, split) in models {
+        for (model, (requests, amount_nano, incomplete)) in split.0 {
+            out.agent_model.push(AgentModel {
+                agent: agent.clone(),
+                model,
+                requests,
+                amount_nano,
+                incomplete,
+            });
+        }
+    }
+    out.agent_model
+        .sort_by_key(|p| std::cmp::Reverse((p.amount_nano, p.requests)));
     Ok(out)
 }

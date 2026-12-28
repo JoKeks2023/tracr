@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 export type RootKind = "provider" | "repository" | "config";
 import type { BindingConfig, BindingOp, ProjectOp, ProjectsView, SessionQuery, SessionSearch, SetupView } from "./types";
-import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, ChatPage, ChatQuery, FilesOnDisk, SessionAbout, SessionContext, SessionFiles, SessionOutcomes, SessionTitle, SessionTrace, Limits, ProjectOverview, QuotaPrefs, RangePermissions, Safeguard, SafeguardId, RangeTools, RangeHooks, HookRuns, HooksView, AutostartView, Jump, DocumentText, Environment, Library, Analytics, Breakdown, CostAlertPrefs, McpView, NoticePrefs, SecretScan, Fleet, Status, TargetOption, TargetOverview } from "./types";
+import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, ChatPage, ChatQuery, FilesOnDisk, SessionAbout, SessionContext, SessionFiles, SessionOutcomes, SessionTitle, SessionTrace, Limits, ProjectOverview, QuotaPrefs, RangePermissions, Routing, Safeguard, SafeguardId, RangeTools, RangeHooks, HookRuns, HooksView, AutostartView, Jump, DocumentText, Environment, Library, Analytics, Breakdown, CostAlertPrefs, McpView, NoticePrefs, SecretScan, Fleet, Status, TargetOption, TargetOverview } from "./types";
 
 // The only way the window reaches tracr: its own commands (AD-12).
 export const api = {
@@ -56,6 +56,10 @@ export const api = {
   safeguards: () => invoke<Safeguard[]>("safeguards"),
   /** Adds the rules of one group, or removes those tracr added; a copy of the settings is made first. */
   safeguardSet: (id: SafeguardId, on: boolean) => invoke<void>("safeguard_set", { id, on }),
+  /** The models subagents run on: the default and those of your own agents. */
+  agentModels: () => invoke<Routing>("agent_models"),
+  /** Sets (or with null removes) the model of an agent file, or without a path the default. A copy is made first. */
+  agentModelSet: (path: string | null, model: string | null) => invoke<void>("agent_model_set", { path, model }),
   /** Activity, tokens and cost per day, model and project, cache health and a what-if over a range of days (estimates), of all projects or one. */
   analytics: (from: string, to: string, project: string | null) => invoke<Analytics>("analytics", { from, to, project }),
   getCostAlerts: () => invoke<CostAlertPrefs>("get_cost_alerts"),

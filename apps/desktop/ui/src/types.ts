@@ -673,6 +673,8 @@ export interface Breakdown {
   skill: CostPart[];
   mcp_server: CostPart[];
   agent: CostPart[];
+  /** By subagent type and model, without the main conversation. */
+  agent_model: { agent: string; model: string | null; requests: number; amount_nano: number | null; incomplete: number }[];
 }
 /** Runs of one hook. `failed` and `unknown` are parts of `runs`. */
 export interface HookRun {
@@ -741,6 +743,17 @@ export interface RangeTools {
   tools: ToolUse[];
 }
 
+/** A stated model; `ours`: tracr set it, `before` is what stood there. */
+export interface AgentModel {
+  model: string | null;
+  ours: boolean;
+  before: string | null;
+}
+export interface Routing {
+  default: AgentModel;
+  forced: boolean;
+  agents: (AgentModel & { name: string; path: string })[];
+}
 export type SafeguardId = "env_files" | "ssh_keys" | "access_data" | "force_push" | "lost_changes" | "delete" | "admin";
 /** A group of permission rules; `ours`: tracr added the rule and can remove it. */
 export interface Safeguard {
