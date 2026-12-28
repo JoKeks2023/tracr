@@ -1331,11 +1331,10 @@ impl Reader {
     /// How Claude Code is set up and what the check says about it, read on
     /// demand from the approved Claude folders (T-0016, T-0080).
     pub fn environment(&self) -> Result<environment::Environment> {
-        Ok(environment::read_with(
-            &self.config_paths()?,
-            &self.repositories()?,
-            self.session_findings()?,
-        ))
+        let roots = self.config_paths()?;
+        let mut more = self.session_findings()?;
+        more.extend(health::security::safeguards(&self.data_dir, &roots));
+        Ok(environment::read_with(&roots, &self.repositories()?, more))
     }
 
     /// Sessions of the last 30 days worth a look; none before the first import.

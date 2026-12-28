@@ -38,6 +38,10 @@ const RULES: Record<string, { en: [string, string, string?]; de: [string, string
     en: ["Agent works without asking", "Its permissionMode is bypassPermissions. Choose a stricter mode or remove the line."],
     de: ["Agent arbeitet ohne Nachfragen", "Sein permissionMode ist bypassPermissions. Nimm einen strengeren Modus oder entferne die Zeile."],
   },
+  "SEC-10": {
+    en: ["A safeguard is gone", "tracr added this rule when you switched the safeguard on, and it is no longer in the file. Add it again under Permissions › Safeguards, or remove the safeguard there if that was you."],
+    de: ["Eine Absicherung fehlt", "Diese Regel hat tracr eingetragen, als du die Absicherung angeschaltet hast. Sie steht nicht mehr in der Datei. Trage sie unter Rechte › Absicherungen wieder ein, oder entferne die Absicherung dort, wenn du das selbst warst."],
+  },
   "SES-01": {
     en: ["Expensive session", "It cost more than your limit from the cost alerts ($25 if none is set). Start a new session for a new task. The amount is an estimate; requests without a known price are not in it.", "≈ ${d} estimated"],
     de: ["Teure Sitzung", "Sie liegt über deinem Limit aus den Kostenhinweisen (ohne eigenes Limit 25 $). Beginne für eine neue Aufgabe eine neue Sitzung. Der Betrag ist geschätzt, Anfragen ohne bekannten Preis fehlen darin.", "≈ {d} $ geschätzt"],

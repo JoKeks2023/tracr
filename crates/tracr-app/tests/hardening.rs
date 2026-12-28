@@ -5,6 +5,7 @@ use std::fs;
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
+use tracr_app::RootKind;
 use tracr_app::hardening::{set, state};
 
 fn read(p: &std::path::Path) -> Value {
@@ -115,4 +116,45 @@ fn a_link_stays_a_link_and_the_file_keeps_its_permissions() {
     assert_eq!(read(&real)["permissions"]["ask"], json!(["Bash(sudo *)"]));
     let mode = fs::metadata(&real).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o600);
+}
+
+#[test]
+fn rules_deleted_by_hand_can_be_given_up() {
+    let dir = TempDir::new().unwrap();
+    let settings = dir.path().join("settings.json");
+    set(dir.path(), &settings, "admin", true, 1).unwrap();
+    fs::write(&settings, r#"{"model": "x"}"#).unwrap();
+    set(dir.path(), &settings, "admin", false, 2).unwrap();
+    assert_eq!(read(&settings), json!({"model": "x"}));
+    let s = state(dir.path(), &settings).unwrap();
+    assert!(s.iter().all(|s| s.rules.iter().all(|r| !r.ours)));
+}
+
+#[test]
+fn the_check_reports_a_safeguard_that_is_gone() {
+    let dir = TempDir::new().unwrap();
+    let (data, claude) = (dir.path().join("data"), dir.path().join("claude"));
+    fs::create_dir_all(&claude).unwrap();
+    let settings = claude.join("settings.json");
+    let clock = Box::new(tracr_app::SystemClock);
+    let mut app = tracr_app::App::open_writer(&data, clock).unwrap();
+    let gone = || -> Vec<String> {
+        let env = tracr_app::Reader::open(&data)
+            .unwrap()
+            .environment()
+            .unwrap();
+        let of = env.findings.into_iter().filter(|f| f.rule == "SEC-10");
+        of.map(|f| f.subject).collect()
+    };
+    set(&data, &settings, "force_push", true, 1).unwrap();
+    fs::write(
+        &settings,
+        json!({"permissions": {"ask": ["Bash(git push -f *)"]}}).to_string(),
+    )
+    .unwrap();
+    assert!(gone().is_empty(), "the folder is not approved");
+    app.add_root(RootKind::Config, &claude).unwrap();
+    assert_eq!(gone(), ["Bash(git push --force *)"]);
+    set(&data, &settings, "force_push", true, 2).unwrap();
+    assert!(gone().is_empty());
 }

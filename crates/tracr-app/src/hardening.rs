@@ -10,7 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Result, anyhow, bail};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::hooks::{back_up, read_settings, write_atomically};
@@ -92,8 +92,14 @@ pub struct Safeguard {
     pub rules: Vec<Rule>,
 }
 
-/// The rules tracr added, by list.
-type Added = BTreeMap<String, Vec<String>>;
+/// What tracr added.
+#[derive(Default, Serialize, Deserialize)]
+struct Added {
+    /// The settings file it was added to.
+    file: PathBuf,
+    /// By list of the permissions.
+    rules: BTreeMap<String, Vec<String>>,
+}
 
 fn notes(data_dir: &Path) -> PathBuf {
     data_dir.join("safeguards.json")
@@ -102,7 +108,7 @@ fn notes(data_dir: &Path) -> PathBuf {
 fn added(data_dir: &Path) -> Result<Added> {
     match fs::read_to_string(notes(data_dir)) {
         Ok(t) => Ok(serde_json::from_str(&t)?),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Added::new()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Added::default()),
         Err(e) => Err(e.into()),
     }
 }
@@ -125,11 +131,36 @@ pub fn state(data_dir: &Path, settings: &Path) -> Result<Vec<Safeguard>> {
             .map(|r| Rule {
                 rule: (*r).to_owned(),
                 set: has(&v, b.list, r) || has(&v, "deny", r),
-                ours: added.get(b.list).is_some_and(|l| l.iter().any(|a| a == r)),
+                ours: added
+                    .rules
+                    .get(b.list)
+                    .is_some_and(|l| l.iter().any(|a| a == r)),
             })
             .collect(),
     };
     Ok(BASELINE.iter().map(state).collect())
+}
+
+/// Rules tracr added that are gone from the settings (in no list any more), and
+/// the file. Only looked at if the file is in one of the approved folders.
+pub(crate) fn missing(data_dir: &Path, roots: &[PathBuf]) -> Option<(PathBuf, Vec<String>)> {
+    let added = added(data_dir).ok()?;
+    // The folder, not the file: the file may be a link to somewhere else.
+    let folder = added.file.parent()?.canonicalize().ok()?;
+    if !roots
+        .iter()
+        .any(|r| r.canonicalize().is_ok_and(|r| r == folder))
+    {
+        return None;
+    }
+    let v = read_settings(&added.file).ok()?;
+    let gone = added.rules.iter().flat_map(|(list, rules)| {
+        rules
+            .iter()
+            .filter(|r| !has(&v, list, r) && !has(&v, "deny", r))
+            .cloned()
+    });
+    Some((added.file.clone(), gone.collect()))
 }
 
 /// Switches one safeguard on or off. Off takes back only what tracr added.
@@ -140,7 +171,8 @@ pub fn set(data_dir: &Path, settings: &Path, id: &str, on: bool, now: i64) -> Re
         .ok_or_else(|| anyhow!("unknown safeguard"))?;
     let mut v = read_settings(settings)?;
     let mut added = added(data_dir)?;
-    let ours = added.entry(b.list.to_owned()).or_default();
+    added.file = settings.to_owned();
+    let ours = added.rules.entry(b.list.to_owned()).or_default();
     if on {
         let root = v
             .as_object_mut()
@@ -169,7 +201,8 @@ pub fn set(data_dir: &Path, settings: &Path, id: &str, on: bool, now: i64) -> Re
         if taken.is_empty() {
             bail!("tracr added none of these rules");
         }
-        if let Some(list) = v["permissions"][b.list].as_array_mut() {
+        let list = v.pointer_mut(&format!("/permissions/{}", b.list));
+        if let Some(list) = list.and_then(Value::as_array_mut) {
             list.retain(|r| !taken.iter().any(|t| r == t));
         }
     }

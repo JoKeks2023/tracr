@@ -60,7 +60,7 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 |---|---|
 | One place per tool, and the content of skills, commands, agents, memory, plans and canon | done, [T-0076](tasks/T-0076_tool-rail/04_impl_report.md) |
 | Project level `.claude/`, plugin components, MCP sign-in state | done except the sign-in state, [T-0076](tasks/T-0076_tool-rail/04_impl_report.md) |
-| Rules: 72 plus drift checks in Claudoscope, among them settings, sessions, plugins, canon | 62 rules with a score, by category, rule or file, [T-0080](tasks/T-0080_health/04_impl_report.md); drift checks missing |
+| Rules: 72 plus drift checks in Claudoscope, among them settings, sessions, plugins, canon | 63 rules with a score, by category, rule or file, [T-0080](tasks/T-0080_health/04_impl_report.md); of the drift checks one: a safeguard that is gone (T-0085) |
 | Secret scan: whole history and live alerts. Only the rule and the place are kept, never the secret | done, [T-0070](tasks/T-0070_secret-scan/04_impl_report.md), [T-0074](tasks/T-0074_key-notice/04_impl_report.md) |
 
 ## Stage 5: change the setup

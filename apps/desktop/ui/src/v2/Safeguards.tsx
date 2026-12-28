@@ -55,7 +55,7 @@ export function Safeguards({ onChanged }: { onChanged: () => void }) {
                   <span className="chips">
                     {set > 0 && <span className="chip">{set === all ? t("sgOn") : t("sgPart", { n: set, all })}</span>}
                     {set < all && <button className="btn s" disabled={busy} aria-label={`${t(set ? "sgComplete" : "sgAdd")}: ${name}`} onClick={() => void change(s, true)}>{t(set ? "sgComplete" : "sgAdd")}</button>}
-                    {s.rules.some((r) => r.set && r.ours) && <button className="btn s" disabled={busy} aria-label={`${t("sgRemove")}: ${name}`} onClick={() => void change(s, false)}>{t("sgRemove")}</button>}
+                    {s.rules.some((r) => r.ours) && <button className="btn s" disabled={busy} aria-label={`${t("sgRemove")}: ${name}`} onClick={() => void change(s, false)}>{t("sgRemove")}</button>}
                   </span>
                 </li>
               );

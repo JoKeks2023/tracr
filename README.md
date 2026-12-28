@@ -178,7 +178,7 @@ New since 0.13.0, not in a release yet:
 - **Sessions with everything in them:** the list shows sessions by project with their titles; next to it the chosen one with its conversation, trace, changed files with diffs, context window, tools and cost.
 - **Analytics:** tokens, cache, estimated cost, models and activity over any period, for everything or one project.
 - **Tools:** every tool over all sessions: how often, how it ended, how long it took. The same for hooks and permissions.
-- **Check:** 62 rules look at settings, permissions, hooks, skills, plugins, instructions and expensive sessions, and say what to change. A search finds keys in transcripts.
+- **Check:** 63 rules look at settings, permissions, hooks, skills, plugins, instructions and expensive sessions, and say what to change. A search finds keys in transcripts.
 - **While it runs:** go to the terminal tab of a waiting session from its card, a notice or a system-wide shortcut; background jobs, time in state and quiet hours.
 - **Claude asks tracr:** a read-only MCP server for times, sessions, cost and limits, off by default.
 

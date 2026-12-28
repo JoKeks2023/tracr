@@ -57,6 +57,14 @@ const SECRET_NAMES: [&str; 6] = [
     "_PRIVATE_KEY",
 ];
 
+/// Safeguards the user switched on (T-0085) that something took out again.
+pub(crate) fn safeguards(data_dir: &std::path::Path, roots: &[std::path::PathBuf]) -> Vec<Finding> {
+    let (file, gone) = crate::hardening::missing(data_dir, roots).unwrap_or_default();
+    gone.iter()
+        .map(|rule| finding("SEC-10", Severity::Warning, rule, Some(&file), None))
+        .collect()
+}
+
 pub(super) fn check(env: &Environment, raw: &Raw, f: &mut Vec<Finding>) {
     for s in &raw.settings {
         let Some(v) = &s.value else { continue };
