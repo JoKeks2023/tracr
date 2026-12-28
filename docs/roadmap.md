@@ -49,30 +49,30 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 | A page for usage and cost: by day, project and model, cache | done, [T-0079](tasks/T-0079_analytics/04_impl_report.md) |
 | Permissions: what was allowed, blocked or refused, and why | done per session and for the last 30 days for Claude Code, [T-0067](tasks/T-0067_permissions/04_impl_report.md), [T-0073](tasks/T-0073_range-permissions/04_impl_report.md) |
 | Cost by effort, skill, MCP tool and subagent type | done per session and period for Claude Code, by MCP server instead of tool, [T-0068](tasks/T-0068_cost-breakdown/04_impl_report.md), [T-0071](tasks/T-0071_range-breakdown/04_impl_report.md) |
-| Model fallbacks | missing |
-| Insights from `/insights` (outcome, friction) | missing |
+| Model fallbacks | missing; no example to build against yet |
+| Insights from `/insights` (outcome, friction) | missing; no example to build against yet |
 | Hook runs: count, failures, duration | done per session for Claude Code, [T-0069](tasks/T-0069_hook-runs/04_impl_report.md) |
 | Vertex AI prices | missing |
-| Cowork sessions | missing |
+| Cowork sessions | missing; no example to build against yet |
 
 ## Stage 4: check the setup
 | Item | Today |
 |---|---|
 | One place per tool, and the content of skills, commands, agents, memory, plans and canon | done, [T-0076](tasks/T-0076_tool-rail/04_impl_report.md) |
 | Project level `.claude/`, plugin components, MCP sign-in state | done except the sign-in state, [T-0076](tasks/T-0076_tool-rail/04_impl_report.md) |
-| Rules: 72 plus drift checks in Claudoscope, among them settings, sessions, plugins, canon | 62 rules with a score, by category, rule or file, [T-0080](tasks/T-0080_health/04_impl_report.md); drift checks missing |
+| Rules: 72 plus drift checks in Claudoscope, among them settings, sessions, plugins, canon | 63 rules with a score, by category, rule or file, [T-0080](tasks/T-0080_health/04_impl_report.md); of the drift checks one: a safeguard that is gone (T-0085) |
 | Secret scan: whole history and live alerts. Only the rule and the place are kept, never the secret | done, [T-0070](tasks/T-0070_secret-scan/04_impl_report.md), [T-0074](tasks/T-0074_key-notice/04_impl_report.md) |
 
 ## Stage 5: change the setup
 | Item | Today |
 |---|---|
-| Hardening baseline: permission rules, hooks, trusted sources, drift checks, revert and uninstall | missing |
-| Agent routing: agents for cheaper models, revert and uninstall | missing |
+| Hardening baseline: permission rules, hooks, trusted sources, drift checks, revert and uninstall | partly: seven groups of permission rules, each added and taken back with a click (T-0085); hooks and trusted sources are missing |
+| Agent routing: agents for cheaper models, revert and uninstall | done in another way: the default model for subagents and the model of your own agents can be chosen and taken back, next to what they cost, [T-0086](tasks/T-0086_agent-models/04_impl_report.md); tracr brings no agents of its own |
 | Switch canon on and off per project | missing |
 
 ## Any time
 - Update inside the app, check can be switched off
-- Share card of a session as an image, without text from the transcript
+- Share card of a session as an image, without text from the transcript: done, [T-0087](tasks/T-0087_share-card/04_impl_report.md)
 - Choose light or dark in the settings: done, [T-0072](tasks/T-0072_appearance/04_impl_report.md)
 - Single-colour menu bar icon: done as a choice, [T-0075](tasks/T-0075_tray-icon/04_impl_report.md)
 

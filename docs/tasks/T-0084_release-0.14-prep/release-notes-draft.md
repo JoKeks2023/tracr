@@ -13,13 +13,16 @@ Pre-release. macOS (Apple Silicon and Intel).
 - **Analytics.** Tokens, cache, estimated cost, models, sessions and prompts over any period, for everything or one project. [T-0079]
 - **Tools, hooks and permissions over all sessions.** How often, how it ended, how long it took, and who allowed or stopped it. [T-0067, T-0069, T-0073, T-0081, T-0083]
 - **What the cost was for.** By effort, skill, MCP server and subagent type, for a session or a period. [T-0068, T-0071]
-- **Check.** 62 rules instead of 17, with a score, by category, rule or file. [T-0080]
+- **Check.** 63 rules instead of 17, with a score, by category, rule or file. [T-0080, T-0085]
+- **Safeguards.** Seven groups of permission rules for Claude Code, added and taken back with a click: files with secrets, keys, force push, deleting folders and more. tracr changes your settings only when you click, and keeps a copy. [T-0085]
 - **Keys in transcripts.** A search shows where a key ended up in a transcript, never the key. A notice for new ones can be switched on. [T-0070, T-0074]
 - **Go to the terminal.** From a session's card, from a notice, or with a system-wide shortcut you choose. Terminal, iTerm2 and Ghostty. macOS asks once per terminal app. [T-0060, T-0061]
 - **More on running sessions.** Time in state, last tool call, background jobs, activity of the last 24 hours, cost against your limit, and a mark for sessions without permission prompts. [T-0062, T-0064, T-0065]
 - **Quieter notices.** Quiet hours, muted projects, sound. [T-0063]
 - **Claude asks tracr.** A read-only MCP server for times, sessions, cost and limits. Off by default; what tracr answers becomes part of that conversation. [T-0066]
 - **Appearance.** Light, dark or as the system; the menu bar icon in one colour. [T-0072, T-0075]
+- **Models of subagents.** What each subagent type ran on and cost, the default model for all of them, and the model of your own agents, changed with a dropdown and taken back with a click. [T-0086]
+- **Share a session as an image.** Its figures on a card, to save or copy. Project name and cost are in it only if you tick them. [T-0087]
 
 ## Changed
 

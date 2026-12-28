@@ -178,7 +178,7 @@ New since 0.13.0, not in a release yet:
 - **Sessions with everything in them:** the list shows sessions by project with their titles; next to it the chosen one with its conversation, trace, changed files with diffs, context window, tools and cost.
 - **Analytics:** tokens, cache, estimated cost, models and activity over any period, for everything or one project.
 - **Tools:** every tool over all sessions: how often, how it ended, how long it took. The same for hooks and permissions.
-- **Check:** 62 rules look at settings, permissions, hooks, skills, plugins, instructions and expensive sessions, and say what to change. A search finds keys in transcripts.
+- **Check:** 63 rules look at settings, permissions, hooks, skills, plugins, instructions and expensive sessions, and say what to change. A search finds keys in transcripts.
 - **While it runs:** go to the terminal tab of a waiting session from its card, a notice or a system-wide shortcut; background jobs, time in state and quiet hours.
 - **Claude asks tracr:** a read-only MCP server for times, sessions, cost and limits, off by default.
 
@@ -245,6 +245,8 @@ Four sources are opt-in and each stores only numbers and names, never text:
 - **Hooks.** If you switch them on, Claude Code tells tracr when a session starts, waits or stops (event, session id, kind and time only), so the app can show who is waiting for you.
 - **Running sessions and setup.** If you approve your Claude folder, tracr reads the session registry in it (process, state, name, folder) to show running sessions, and shows your Claude Code setup: skills, commands, agents, plugins, hooks, memory files and plans, read on demand and never stored. The text of a skill, command, agent, memory file, plan or canon is read when you open it, shown, and not kept. Environment values, hook command lines and MCP arguments are never shown, and key files in that folder are never opened. In repositories inside the repository folders you approved it does the same for `CLAUDE.md`, `AGENTS.md` and what is in `.claude`. Check → Repositories does not need the Claude folder: it looks at repositories inside the repository folders you approved and shows the size, date and `@path` references of `CLAUDE.md` and `AGENTS.md`, the number of records in `.claude/canon.md` and the server names in `.mcp.json`.
 - **Notifications.** Warnings about limits, cost and waiting sessions are shown by the system; nothing is sent anywhere.
+
+**What tracr changes in Claude Code's files:** nothing on its own. With a click you can add its hooks, a status line tap, safeguards (permission rules) and the model of subagents to `~/.claude/settings.json`, and change the model line of your own agent files. tracr makes a copy first and can take each of these back.
 
 **Claude asks tracr** (Settings, off by default) lets Claude Code ask tracr for times, sessions, cost and limits, read-only. What tracr answers becomes part of that Claude conversation and goes to its provider like the rest of it.
 

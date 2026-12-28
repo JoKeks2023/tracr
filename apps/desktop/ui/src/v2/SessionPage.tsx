@@ -8,6 +8,7 @@ import { FilesView } from "../SessionFiles";
 import { HooksSection } from "../SessionHooks";
 import { ContextView, ToolsView, TraceView, useAbout, useOutcomes, useTrace } from "../SessionInsights";
 import type { SessionDay, SessionList } from "../types";
+import { ShareCard } from "./ShareCard";
 
 const TABS = ["overview", "chat", "trace", "files", "context", "tools", "cost"] as const;
 export type SessionTab = (typeof TABS)[number];
@@ -15,8 +16,9 @@ export type SessionTab = (typeof TABS)[number];
 /** A session laid out in full. The tab is the caller's, so that it stays while you step through a list. */
 export function SessionPage({ s, list, tab, onTab: setTab, onBack, backLabel, actions }: { s: SessionDay; list: SessionList; tab: SessionTab; onTab: (tab: SessionTab) => void; onBack?: () => void; backLabel?: string; actions?: ReactNode }) {
   const [jump, setJump] = useState<ChatJump | null>(null);
+  const [sharing, setSharing] = useState(false);
   const needsTrace = tab === "trace" || tab === "context" || tab === "tools";
-  useEffect(() => setJump(null), [s.session_id]);
+  useEffect(() => (setJump(null), setSharing(false)), [s.session_id]);
   const { trace, error } = useTrace(s.session_id, needsTrace);
   const outcomes = useOutcomes(s.session_id, tab === "trace" || tab === "tools");
   const about = useAbout(s.session_id);
@@ -32,7 +34,10 @@ export function SessionPage({ s, list, tab, onTab: setTab, onBack, backLabel, ac
       <header>
         <div className="pj-headrow">
           <h2 className="pj-title" title={about?.title ? t(about.title_by_you ? "titleByYou" : "titleByClaude") : undefined}>{about?.title ?? s.label ?? t("noWorkingDir")}</h2>
-          {actions}
+          <span className="chips">
+            {!sharing && <button className="btn s" onClick={() => setSharing(true)}>{t("scOpen")}</button>}
+            {actions}
+          </span>
         </div>
         {about?.title && <p className="pj-about">{s.label ?? t("noWorkingDir")}{s.git_branch && <span className="vnote mono"> {s.git_branch}</span>}</p>}
         <div className="vnote mono">{s.native_session_id}</div>
@@ -48,6 +53,7 @@ export function SessionPage({ s, list, tab, onTab: setTab, onBack, backLabel, ac
           </div>
         )}
       </header>
+      {sharing && <ShareCard key={s.session_id} s={s} onClose={() => setSharing(false)} />}
       <div className="seg" role="group" aria-label={t("tabsAria")} style={{ alignSelf: "flex-start" }}>
         {TABS.map((k) => (
           <button key={k} aria-pressed={tab === k} onClick={() => (setTab(k), setJump(null))}>

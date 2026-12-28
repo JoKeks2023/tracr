@@ -154,7 +154,7 @@ pub fn live(data_dir: &Path, now: i64, max_age_ms: i64) -> Vec<LiveSession> {
 
 // ---- opt-in install into Claude Code's settings ---------------------------------
 
-fn read_settings(path: &Path) -> Result<Value> {
+pub(crate) fn read_settings(path: &Path) -> Result<Value> {
     match fs::read_to_string(path) {
         Ok(t) if t.trim().is_empty() => Ok(json!({})),
         Ok(t) => serde_json::from_str(&t)
@@ -164,11 +164,35 @@ fn read_settings(path: &Path) -> Result<Value> {
     }
 }
 
-fn write_atomically(path: &Path, v: &Value) -> Result<()> {
+/// Replaces the settings in one step. A link stays a link, and the file keeps
+/// its permissions: settings can hold secrets.
+pub(crate) fn write_atomically(path: &Path, v: &Value) -> Result<()> {
+    replace_file(path, &(serde_json::to_string_pretty(v)? + "\n"))
+}
+
+pub(crate) fn replace_file(path: &Path, text: &str) -> Result<()> {
     fs::create_dir_all(path.parent().context("settings dir")?)?;
-    let tmp = path.with_extension("json.tracr-tmp");
-    fs::write(&tmp, serde_json::to_string_pretty(v)? + "\n")?;
-    fs::rename(&tmp, path)?;
+    let real = path.canonicalize().unwrap_or_else(|_| path.to_owned());
+    let tmp = real.with_extension("tracr-tmp");
+    fs::write(&tmp, "")?;
+    if let Ok(old) = fs::metadata(&real) {
+        fs::set_permissions(&tmp, old.permissions())?;
+    }
+    fs::write(&tmp, text)?;
+    fs::rename(&tmp, &real)?;
+    Ok(())
+}
+
+/// Copies the settings into tracr's data folder before a change.
+pub(crate) fn back_up(data_dir: &Path, settings: &Path, what: &str, now: i64) -> Result<()> {
+    if settings.exists() {
+        let dir = data_dir.join("backups");
+        fs::create_dir_all(&dir)?;
+        fs::copy(
+            settings,
+            dir.join(format!("claude-settings.{what}.{now}.json")),
+        )?;
+    }
     Ok(())
 }
 
@@ -207,14 +231,7 @@ pub fn install(data_dir: &Path, settings: &Path, tracr_bin: &Path, now: i64) -> 
     let root = v
         .as_object_mut()
         .ok_or_else(|| anyhow!("settings.json is not an object"))?;
-    if settings.exists() {
-        let dir = data_dir.join("backups");
-        fs::create_dir_all(&dir)?;
-        fs::copy(
-            settings,
-            dir.join(format!("claude-settings.hooks.{now}.json")),
-        )?;
-    }
+    back_up(data_dir, settings, "hooks", now)?;
     let command = format!(
         "{} --data-dir {}{MARK}",
         shell_quote(&tracr_bin.display().to_string()),

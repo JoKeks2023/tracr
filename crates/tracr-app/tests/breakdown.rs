@@ -84,6 +84,13 @@ fn every_split_covers_all_requests_and_adds_up() {
     );
     assert_eq!(names(&b.skill), [(Some("review"), 1), (None, 4)]);
     assert_eq!(names(&b.agent), [(None, 4), (Some("Explore"), 1)]);
+    let [m] = &b.agent_model[..] else {
+        panic!("one subagent on one model");
+    };
+    let explore = b.agent.iter().find(|p| p.name.is_some()).unwrap();
+    assert_eq!((m.agent.as_str(), m.requests), ("Explore", 1));
+    assert_eq!(m.amount_nano, explore.amount_nano);
+    assert!(m.model.as_deref().unwrap().starts_with("claude-"));
     let server = names(&b.mcp_server);
     assert!(server.contains(&(Some("huly"), 1)) && server.contains(&(None, 4)));
     // No price is no price, not zero.

@@ -13,7 +13,7 @@
 mod hooks;
 mod instructions;
 mod plugins;
-mod security;
+pub(crate) mod security;
 pub mod sessions;
 mod settings;
 mod skills;

@@ -6,10 +6,12 @@ import { Markdown } from "../Markdown";
 import { RangeHooksView } from "../SessionHooks";
 import type { Tool } from "../nav";
 import type { CanonRecord, EnvHook, EnvItem, EnvOrigin, Environment, Library, LibraryDocument, SetupView, Status } from "../types";
+import { AgentModels } from "./AgentModels";
 import { Asked } from "./Asked";
 import { DocumentView } from "./Document";
 import { HealthView } from "./Health";
 import { Repos } from "./Repos";
+import { Safeguards } from "./Safeguards";
 import { Secrets } from "./Secrets";
 import { Facts, dateLabel, kb, num, originLabel } from "./setupParts";
 
@@ -175,7 +177,8 @@ function CanonCards({ records }: { records: CanonRecord[] }) {
 
 /**
  * How the agents are set up (T-0016, T-0076): one place per tool in the rail,
- * its entries in the middle, the chosen one in full on the right. Read only.
+ * its entries in the middle, the chosen one in full on the right. Reads, but
+ * for the safeguards (T-0085) and the models of subagents (T-0086).
  */
 export function SetupPage({ tool, onTool, status, onApproved, onOpenSession, onError }: { tool: Tool; onTool: (tool: Tool) => void; status: Status; onApproved: () => void; onOpenSession: (id: string, day: string) => void; onError: (text: string) => void }) {
   const [env, setEnv] = useState<Environment | null>(null);
@@ -208,7 +211,7 @@ export function SetupPage({ tool, onTool, status, onApproved, onOpenSession, onE
     switch (tool) {
       case "skills": return items([...env.skills, ...lib.skills]);
       case "commands": return items([...env.commands, ...lib.commands]).map((e) => ({ ...e, title: `/${e.title}` }));
-      case "agents": return items([...env.agents, ...lib.agents]);
+      case "agents": return [{ key: "recent", title: t("amTitle"), sub: t("amSub"), body: () => <AgentModels home={home} onChanged={load} /> }, ...items([...env.agents, ...lib.agents])];
       case "plans": return documents(lib.plans, home);
       case "memory": return documents(lib.memory, home);
       case "hooks":
@@ -284,6 +287,7 @@ export function SetupPage({ tool, onTool, status, onApproved, onOpenSession, onE
       case "permissions":
         return [
           { key: "asked", title: t("permRecent"), sub: t("permRecentSub"), body: () => <Asked /> },
+          { key: "safeguards", title: t("sgTitle"), sub: t("sgSub"), body: () => <Safeguards onChanged={load} /> },
           ...(["allow", "ask", "deny"] as const).map((list): Entry => {
             const rules = env.permissions.filter((p) => p.list === list);
             return {

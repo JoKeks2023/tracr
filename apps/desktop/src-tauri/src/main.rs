@@ -867,6 +867,45 @@ async fn hooks_set(ctx: tauri::State<'_, Ctx>, install: bool) -> Result<(), Stri
     tracr_app::hooks::install(&dir, &settings, &cli, now_ms()).map_err(err)
 }
 
+/// The safeguards and which of their rules are in Claude Code's settings.
+#[tauri::command]
+async fn safeguards(
+    ctx: tauri::State<'_, Ctx>,
+) -> Result<Vec<tracr_app::hardening::Safeguard>, String> {
+    tracr_app::hardening::state(&ctx.dir()?, &claude_settings()?).map_err(err)
+}
+
+/// Switches one safeguard on or off (a copy of the settings is made first).
+#[tauri::command]
+async fn safeguard_set(ctx: tauri::State<'_, Ctx>, id: String, on: bool) -> Result<(), String> {
+    tracr_app::hardening::set(&ctx.dir()?, &claude_settings()?, &id, on, now_ms()).map_err(err)
+}
+
+/// The models subagents run on.
+#[tauri::command]
+async fn agent_models(ctx: tauri::State<'_, Ctx>) -> Result<tracr_app::routing::Routing, String> {
+    Reader::open(&ctx.dir()?)
+        .and_then(|r| r.agent_models(&claude_settings().map_err(anyhow::Error::msg)?))
+        .map_err(err)
+}
+
+/// Sets or removes the model of one of your agents, or with no path the default
+/// of all subagents (a copy of the file is made first).
+#[tauri::command]
+async fn agent_model_set(
+    ctx: tauri::State<'_, Ctx>,
+    path: Option<String>,
+    model: Option<String>,
+) -> Result<(), String> {
+    let reader = Reader::open(&ctx.dir()?).map_err(err)?;
+    let to = model.as_deref();
+    match path {
+        Some(p) => reader.set_agent_model(&p, to, now_ms()),
+        None => reader.set_default_agent_model(&claude_settings()?, to, now_ms()),
+    }
+    .map_err(err)
+}
+
 #[tauri::command]
 async fn analytics(
     ctx: tauri::State<'_, Ctx>,
@@ -1119,6 +1158,26 @@ async fn export_csv(
         return Ok(None); // cancelled
     };
     std::fs::write(&path, csv).map_err(|e| e.to_string())?;
+    Ok(Some(path.display().to_string()))
+}
+
+/// Saves the picture of a session, drawn in the window, where you choose. Only PNG.
+#[tauri::command]
+async fn save_card(app: tauri::AppHandle, png: Vec<u8>) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    if !png.starts_with(b"\x89PNG\r\n\x1a\n") || png.len() > 8 << 20 {
+        return Err("not a picture".to_owned());
+    }
+    let picked = app
+        .dialog()
+        .file()
+        .set_file_name("tracr-session.png")
+        .add_filter("PNG", &["png"])
+        .blocking_save_file();
+    let Some(path) = picked.and_then(|p| p.into_path().ok()) else {
+        return Ok(None); // cancelled
+    };
+    std::fs::write(&path, png).map_err(|e| e.to_string())?;
     Ok(Some(path.display().to_string()))
 }
 
@@ -2111,6 +2170,10 @@ fn main() {
             analytics,
             hooks_state,
             hooks_set,
+            safeguards,
+            safeguard_set,
+            agent_models,
+            agent_model_set,
             autostart_state,
             autostart_set,
             get_quota_prefs,
@@ -2136,6 +2199,7 @@ fn main() {
             open_pull_request,
             refresh,
             export_csv,
+            save_card,
             export_everything,
             correct,
             correct_batch,
