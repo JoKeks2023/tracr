@@ -550,3 +550,6 @@
 .v2 .hl-items .chip { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .v2 .hl-items button.chip { flex: none; }
 .v2 .hl-id { padding: 6px 2px 0; border-top: 1px solid var(--line); font-size: 11px; }
+.v2 .share canvas { display: block; width: 100%; max-width: 720px; height: auto; border-radius: 10px; border: 1px solid var(--line); }
+.v2 .share-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; max-width: 720px; margin: 10px 0 4px; font-size: 13px; }
+.v2 .share-bar .grow { flex: 1; }

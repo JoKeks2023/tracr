@@ -1161,6 +1161,26 @@ async fn export_csv(
     Ok(Some(path.display().to_string()))
 }
 
+/// Saves the picture of a session, drawn in the window, where you choose. Only PNG.
+#[tauri::command]
+async fn save_card(app: tauri::AppHandle, png: Vec<u8>) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    if !png.starts_with(b"\x89PNG\r\n\x1a\n") || png.len() > 8 << 20 {
+        return Err("not a picture".to_owned());
+    }
+    let picked = app
+        .dialog()
+        .file()
+        .set_file_name("tracr-session.png")
+        .add_filter("PNG", &["png"])
+        .blocking_save_file();
+    let Some(path) = picked.and_then(|p| p.into_path().ok()) else {
+        return Ok(None); // cancelled
+    };
+    std::fs::write(&path, png).map_err(|e| e.to_string())?;
+    Ok(Some(path.display().to_string()))
+}
+
 /// Exports everything (one CSV per data set) into a new folder inside the
 /// folder the user picks.
 #[tauri::command]
@@ -2179,6 +2199,7 @@ fn main() {
             open_pull_request,
             refresh,
             export_csv,
+            save_card,
             export_everything,
             correct,
             correct_batch,

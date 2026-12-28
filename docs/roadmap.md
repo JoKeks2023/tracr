@@ -49,11 +49,11 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 | A page for usage and cost: by day, project and model, cache | done, [T-0079](tasks/T-0079_analytics/04_impl_report.md) |
 | Permissions: what was allowed, blocked or refused, and why | done per session and for the last 30 days for Claude Code, [T-0067](tasks/T-0067_permissions/04_impl_report.md), [T-0073](tasks/T-0073_range-permissions/04_impl_report.md) |
 | Cost by effort, skill, MCP tool and subagent type | done per session and period for Claude Code, by MCP server instead of tool, [T-0068](tasks/T-0068_cost-breakdown/04_impl_report.md), [T-0071](tasks/T-0071_range-breakdown/04_impl_report.md) |
-| Model fallbacks | missing |
-| Insights from `/insights` (outcome, friction) | missing |
+| Model fallbacks | missing; no example to build against yet |
+| Insights from `/insights` (outcome, friction) | missing; no example to build against yet |
 | Hook runs: count, failures, duration | done per session for Claude Code, [T-0069](tasks/T-0069_hook-runs/04_impl_report.md) |
 | Vertex AI prices | missing |
-| Cowork sessions | missing |
+| Cowork sessions | missing; no example to build against yet |
 
 ## Stage 4: check the setup
 | Item | Today |
@@ -72,7 +72,7 @@ Compared with Claudoscope 1.5.0 (README and changelog, not clicked through) and 
 
 ## Any time
 - Update inside the app, check can be switched off
-- Share card of a session as an image, without text from the transcript
+- Share card of a session as an image, without text from the transcript: done, [T-0087](tasks/T-0087_share-card/04_impl_report.md)
 - Choose light or dark in the settings: done, [T-0072](tasks/T-0072_appearance/04_impl_report.md)
 - Single-colour menu bar icon: done as a choice, [T-0075](tasks/T-0075_tray-icon/04_impl_report.md)
 

@@ -98,6 +98,8 @@ export const api = {
   /** Stops reading a root; what was imported stays in the ledger. */
   removeRoot: (kind: RootKind, path: string) => invoke<void>("remove_root", { kind, path }),
   /** Resolves to the written path, or null if the save panel was cancelled. */
+  /** Saves a drawn picture where the user chooses; null: cancelled. */
+  saveCard: (png: number[]) => invoke<string | null>("save_card", { png }),
   exportCsv: (kind: "timesheet" | "agent_sessions", from: string, to: string) =>
     invoke<string | null>("export_csv", { kind, from, to }),
   /** Resolves to the written folder, or null if cancelled. */

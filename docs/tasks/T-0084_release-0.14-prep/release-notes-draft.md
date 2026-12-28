@@ -23,6 +23,7 @@ Pre-release. macOS (Apple Silicon and Intel).
 - **Appearance.** Light, dark or as the system; the menu bar icon in one colour. [T-0072, T-0075]
 
 - **Models of subagents.** What each subagent type ran on and cost, the default model for all of them, and the model of your own agents, changed with a dropdown and taken back with a click. [T-0086]
+- **Share a session as an image.** Its figures on a card, to save or copy. Project name and cost are in it only if you tick them. [T-0087]
 
 ## Changed
 
