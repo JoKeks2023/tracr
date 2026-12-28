@@ -9,8 +9,8 @@
 //! `CLAUDE.md`/`AGENTS.md` only reference statements (`@path` imports, the
 //! path targets they name); inside `.mcp.json` only server names; inside the
 //! canon only the number of records and how many are canon. No other text
-//! is extracted: canon titles and instruction content would need the
-//! separate privacy review setup §3 asks for.
+//! is extracted here. The window reads the texts themselves through
+//! `library` when the user opens one, and nothing keeps them (T-0076).
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -53,6 +53,9 @@ pub struct SetupFinding {
     /// `warning` or `info`.
     pub severity: &'static str,
     pub message: String,
+    /// The missing path, for the check of the whole setup (T-0080).
+    #[serde(skip)]
+    pub path: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -79,7 +82,7 @@ fn fact(repo: &Path, rel: &str) -> Option<FileFact> {
     })
 }
 
-fn read_small(path: &Path) -> Option<String> {
+pub(crate) fn read_small(path: &Path) -> Option<String> {
     let meta = fs::metadata(path).ok()?;
     if meta.len() > MAX_READ_BYTES {
         return None;
@@ -134,6 +137,21 @@ pub fn references(text: &str) -> Vec<String> {
     out
 }
 
+/// Where an import points: from the file's folder, or from the home folder.
+pub(crate) fn target(dir: &Path, reference: &str) -> PathBuf {
+    match (reference.strip_prefix("~/"), std::env::var_os("HOME")) {
+        (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
+        _ => dir.join(reference),
+    }
+}
+
+/// `@scope/package` in a text is the name of a package, not a file.
+pub(crate) fn is_package_name(reference: &str) -> bool {
+    reference.split_once('/').is_some_and(|(scope, name)| {
+        !scope.is_empty() && !scope.starts_with(['.', '~']) && !name.contains(['/', '.'])
+    })
+}
+
 /// Canon record count from `## ` headings and `status: canon` metadata.
 fn canon_counts(text: &str) -> (usize, usize) {
     let records = text.lines().filter(|l| l.starts_with("## ")).count();
@@ -185,16 +203,12 @@ pub fn inspect(repo: &Path) -> ProjectSetup {
         let base = repo.join(&f.file.path);
         let dir = base.parent().unwrap_or(repo);
         for r in &f.references {
-            let target = if let Some(rest) = r.strip_prefix("~/") {
-                std::env::var_os("HOME").map(|h| PathBuf::from(h).join(rest))
-            } else {
-                Some(dir.join(r))
-            };
-            if target.is_some_and(|t| !t.exists()) {
+            if !target(dir, r).exists() && !is_package_name(r) {
                 findings.push(SetupFinding {
                     rule: "setup.reference_missing@1",
                     severity: "warning",
                     message: format!("{} references {r}, which does not exist", f.file.path),
+                    path: Some(r.clone()),
                 });
             }
         }
@@ -218,21 +232,25 @@ pub fn inspect(repo: &Path) -> ProjectSetup {
                     rule: "setup.instructions_unlinked@1",
                     severity: "warning",
                     message: "CLAUDE.md and AGENTS.md both exist and neither references the other: agents may receive different instructions".into(),
+                    path: None,
                 });
             }
         }
-        (true, false) | (false, true) => findings.push(SetupFinding {
+        // Claude Code reads AGENTS.md when there is no CLAUDE.md, so that one alone serves everyone.
+        (false, true) => {}
+        (true, false) => findings.push(SetupFinding {
             rule: "setup.single_instruction_file@1",
             severity: "info",
-            message: format!(
-                "Only {} exists: agents that read the other file get no project instructions",
-                names.iter().next().copied().unwrap_or_default()
-            ),
+            message:
+                "Only CLAUDE.md exists: agents that read AGENTS.md get no project instructions"
+                    .into(),
+            path: None,
         }),
         (false, false) => findings.push(SetupFinding {
             rule: "setup.no_instructions@1",
             severity: "info",
             message: "No CLAUDE.md or AGENTS.md at the repository root".into(),
+            path: None,
         }),
     }
     ProjectSetup {

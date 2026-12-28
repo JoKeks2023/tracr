@@ -8,6 +8,7 @@ import { EntrySheet } from "./EntrySheet";
 import { IntervalSheet } from "./IntervalSheet";
 import { Attention, Bars, BigNumber, CostLine } from "./Overview";
 import { Palette, type Command } from "./Palette";
+import { AnalyticsPage } from "./v2/Analytics";
 import { DayTools } from "./v2/DayTools";
 import { Bar } from "./v2/Bar";
 import { Home } from "./v2/Home";
@@ -18,14 +19,15 @@ import { SessionsPage } from "./v2/SessionsPage";
 import { useQuotaPrefs } from "./v2/quota";
 import { mergeCost } from "./format";
 import "./v2/theme.css";
-import { isoToday, periodLabel, rangeOf, shiftAnchor, type Area, type Scope } from "./nav";
+import { isTool, isoToday, rangeOf, shiftAnchor, type Area, type Scope } from "./nav";
 import { TimerControl } from "./TimerControl";
 import { ReviewDaySheet } from "./ReviewDaySheet";
 import { ReviewList } from "./ReviewList";
 import { RootsPicker } from "./RootsPicker";
 import { SessionSheet } from "./SessionSheet";
 import { Settings } from "./v2/Settings";
-import { EnvironmentPage } from "./v2/Environment";
+import { SetupPage, TOOL_TITLE } from "./v2/Setup";
+import { ToolsPage } from "./v2/Tools";
 import { Timeline } from "./Timeline";
 import { Toast } from "./Toast";
 import { compact } from "./format";
@@ -252,17 +254,17 @@ export function App() {
   const today = isoToday();
   const oldest = days[days.length - 1];
   const [from, to] = rangeOf(scope, anchor);
-  const showProject = (id: string | null, onDay = today) => {
+  const openSession = (id: string | null, onDay = today) => {
     setScope("week");
     setAnchor(onDay);
     setFocusSession(id);
-    setArea("projects");
+    setArea("sessions");
   };
   const shiftPeriod = (dir: -1 | 1) => {
     if (area === "worktime") {
       const target = dir < 0 ? olderDay : newerDay;
       if (target) goTo(target);
-    } else if (area === "projects" || area === "sessions" || area === "limits") {
+    } else if (area === "projects" || area === "sessions") {
       setAnchor(shiftAnchor(scope, anchor, dir));
       setFocusSession(null);
     }
@@ -295,14 +297,14 @@ export function App() {
   const act = useRef<(action: string) => void>(() => {});
   act.current = (action) => {
     const canEdit = status?.collector === "collecting";
-    if (action.startsWith("session:")) return showProject(action.slice("session:".length));
+    if (action.startsWith("session:")) return openSession(action.slice("session:".length));
     switch (action) {
       case "settings": return setArea("settings");
       case "area_today": return setArea("today");
       case "area_projects": return setArea("projects");
       case "area_sessions": return setArea("sessions");
       case "area_limits": return setArea("limits");
-      case "area_environment": return setArea("environment");
+      case "area_environment": return setArea("check");
       case "area_worktime": return setArea("worktime");
       case "palette": return setPalette(true);
       case "jump_not_allowed": return setNotice({ text: t("jumpNotAllowed"), error: true });
@@ -338,7 +340,11 @@ export function App() {
     { id: "projects", label: t("cmdGoProjects"), hint: "⌘2", run: () => setArea("projects") },
     { id: "worktime", label: t("cmdGoWorktime"), hint: "⌘3", run: () => setArea("worktime") },
     { id: "limits", label: t("cmdGoLimits"), hint: "⌘4", run: () => setArea("limits") },
-    { id: "environment", label: t("cmdGoEnvironment"), hint: "⌘5", run: () => setArea("environment") },
+    { id: "sessions", label: t("railSessions"), hint: "", run: () => setArea("sessions") },
+    { id: "check", label: t("envCheck"), hint: "⌘5", run: () => setArea("check") },
+    { id: "analytics", label: t("railAnalytics"), hint: "", run: () => setArea("analytics") },
+    { id: "tools", label: t("tabTools"), hint: "", run: () => setArea("tools") },
+    ...(["plans", "hooks", "commands", "mcp", "skills", "agents", "plugins", "memory", "canon", "permissions"] as const).map((a) => ({ id: a, label: t(TOOL_TITLE[a]), hint: "", run: () => setArea(a) })),
     { id: "settings", label: t("settings"), hint: "⌘,", run: () => setArea("settings") },
     ...(days.length > 0 ? [{ id: "export", label: t("exportCsv"), hint: "⌘E", run: () => setExporting(true) }] : []),
     ...(canEditNow ? [{ id: "refresh", label: t("refresh"), hint: "⌘R", run: () => void refresh() }] : []),
@@ -402,21 +408,14 @@ export function App() {
             {bar}
           </Bar>
         )}
-        {area === "sessions" && (
-          <Bar
-            title={t("railSessions")}
-            period={{ label: periodLabel(scope, anchor), scope, onScope: setScope, canPrev: !oldest || from > oldest, canNext: to < today, onShift: shiftPeriod }}
-          />
-        )}
         {area === "limits" && (
-          <Bar
-            title={t("limitsTitle")}
-            period={{ label: periodLabel(scope, anchor), scope, onScope: setScope, canPrev: !oldest || from > oldest, canNext: to < today, onShift: shiftPeriod }}
-          />
+          <Bar title={t("limitsTitle")} />
         )}
 
-        {area === "environment" && status && (
-          <EnvironmentPage status={status} onOpenSession={showProject} onError={reportError} onApproved={() => void api.status().then(setStatus)} />
+        {area === "tools" && <ToolsPage onOpenSession={openSession} onError={reportError} />}
+
+        {isTool(area) && status && (
+          <SetupPage tool={area} onTool={setArea} status={status} onOpenSession={openSession} onError={reportError} onApproved={() => void api.status().then(setStatus)} />
         )}
 
         {area === "settings" && status && (
@@ -474,7 +473,7 @@ export function App() {
             hasData={days.includes(today)}
             reloadKey={load}
             limits={limits}
-            onOpenSession={(id) => showProject(id)}
+            onOpenSession={(id) => openSession(id)}
             onOpenWorktime={() => (days.includes(today) && goTo(today), setArea("worktime"))}
             onOpenLimits={() => setArea("limits")}
             onOpenSettings={() => setArea("settings")}
@@ -497,10 +496,13 @@ export function App() {
           />
         )}
         {load.state === "ready" && area === "sessions" && (
-          <SessionsPage from={from} to={to} home={status?.home ?? null} reloadKey={load} onError={reportError} onChanged={(text, error) => setNotice({ text, error })} />
+          <SessionsPage from={from} to={to} scope={scope} anchor={anchor} canPrev={!oldest || from > oldest} canNext={to < today} focusSession={focusSession} onScope={(sc) => (setScope(sc), setFocusSession(null))} onShift={shiftPeriod} home={status?.home ?? null} reloadKey={load} onError={reportError} onChanged={(text, error) => setNotice({ text, error })} />
         )}
         {load.state === "ready" && area === "limits" && (
-          <LimitsPage from={from} to={to} limits={limits} reloadKey={load} onTap={tapNow} onError={reportError} />
+          <LimitsPage limits={limits} onTap={tapNow} />
+        )}
+        {load.state === "ready" && area === "analytics" && (
+          <AnalyticsPage oldest={oldest} reloadKey={load} onOpenSession={openSession} onError={reportError} />
         )}
 
         {area === "worktime" && view && totals && load.state === "ready" && page === "history" && (

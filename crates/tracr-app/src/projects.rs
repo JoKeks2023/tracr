@@ -540,6 +540,73 @@ pub fn keys_of(repository: Option<&str>, cwd: Option<&str>, config: &ProjectConf
         .collect()
 }
 
+/// The entry a session is listed under: its key and what the entry shows.
+#[derive(Debug, Clone)]
+pub struct EntryOf {
+    pub key: String,
+    pub kind: &'static str,
+    pub project_id: Option<String>,
+    pub label: String,
+}
+
+/// Where a session belongs, from its repository (key and label), or its
+/// working folder and label.
+pub fn entry_of(
+    repository: Option<(&str, Option<&str>)>,
+    cwd: Option<&str>,
+    label: Option<&str>,
+    config: &ProjectConfig,
+) -> EntryOf {
+    // No repository (none approved, or not a git folder): the working folder stands in.
+    let Some((repo, repo_label)) = repository else {
+        return match cwd {
+            Some(cwd) => EntryOf {
+                key: format!("dir:{cwd}"),
+                kind: "folder",
+                project_id: None,
+                label: label
+                    .unwrap_or_else(|| cwd.rsplit('/').next().unwrap_or(cwd))
+                    .to_owned(),
+            },
+            None => EntryOf {
+                key: "none".to_owned(),
+                kind: "none",
+                project_id: None,
+                label: String::new(),
+            },
+        };
+    };
+    let project = config
+        .repository_projects
+        .get(repo)
+        .and_then(|id| config.projects.iter().find(|p| &p.id == id));
+    match project {
+        Some(p) => EntryOf {
+            key: format!("project:{}", p.id),
+            kind: "project",
+            project_id: Some(p.id.clone()),
+            label: p.name.clone(),
+        },
+        None => EntryOf {
+            key: format!("repo:{repo}"),
+            kind: "repository",
+            project_id: None,
+            label: repo_label.unwrap_or(repo).to_owned(),
+        },
+    }
+}
+
+pub fn entry_of_session(s: &crate::day::SessionDay, config: &ProjectConfig) -> EntryOf {
+    entry_of(
+        s.repository
+            .as_deref()
+            .map(|r| (r, s.repository_label.as_deref())),
+        s.cwd.as_deref(),
+        s.label.as_deref(),
+        config,
+    )
+}
+
 /// Groups the sessions of a range by project. Defined projects always appear
 /// (without activity they are empty); a repository that belongs to no project
 /// appears on its own; sessions without a repository are one `none` entry.
@@ -558,41 +625,12 @@ pub fn overview(list: &crate::day::SessionList, config: &ProjectConfig) -> Proje
         );
     }
     for s in &list.sessions {
-        let (key, kind, pid, label) = match &s.repository {
-            Some(repo) => match config.repository_projects.get(repo) {
-                Some(id) if config.projects.iter().any(|p| &p.id == id) => {
-                    let name = config
-                        .projects
-                        .iter()
-                        .find(|p| &p.id == id)
-                        .map(|p| p.name.clone());
-                    (
-                        format!("project:{id}"),
-                        "project",
-                        Some(id.clone()),
-                        name.unwrap_or_default(),
-                    )
-                }
-                _ => (
-                    format!("repo:{repo}"),
-                    "repository",
-                    None,
-                    s.repository_label.clone().unwrap_or_else(|| repo.clone()),
-                ),
-            },
-            // No repository (none approved, or not a git folder): the working folder stands in.
-            None => match &s.cwd {
-                Some(cwd) => (
-                    format!("dir:{cwd}"),
-                    "folder",
-                    None,
-                    s.label
-                        .clone()
-                        .unwrap_or_else(|| cwd.rsplit('/').next().unwrap_or(cwd).to_owned()),
-                ),
-                None => ("none".to_owned(), "none", None, String::new()),
-            },
-        };
+        let EntryOf {
+            key,
+            kind,
+            project_id,
+            label,
+        } = entry_of_session(s, config);
         runs.entry(key.clone()).or_default().extend(
             s.actors
                 .iter()
@@ -600,7 +638,7 @@ pub fn overview(list: &crate::day::SessionList, config: &ProjectConfig) -> Proje
         );
         let e = by
             .entry(key.clone())
-            .or_insert_with(|| blank_entry(key, kind, pid, label));
+            .or_insert_with(|| blank_entry(key, kind, project_id, label));
         let agent_ms: i64 = s.actors.iter().map(|a| a.execution_ms).sum();
         e.sessions += 1;
         e.agent_ms += agent_ms;

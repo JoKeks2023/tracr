@@ -3,19 +3,13 @@ import { api, errorText } from "../api";
 import { agentHint, agentSum, agentTime, ago, branchesN, sessionsN, compact, duration, estimate, modelName, providerName, sessionTokens, spanLabel } from "../format";
 import { t } from "../i18n";
 import { periodLabel, type Scope } from "../nav";
-import { ChatView, type ChatJump } from "../Chat";
-import { SessionDetail } from "../SessionDetail";
-import { CostTab } from "../SessionCost";
-import { HooksSection } from "../SessionHooks";
-import { FilesView } from "../SessionFiles";
-import { ContextView, ToolsView, TraceView, useAbout, useOutcomes, useTrace } from "../SessionInsights";
-import type { CostView, NoticePrefs, ProjectEntry, ProjectOverview, SessionDay, SessionList, TargetEntry, TargetOverview, TargetSession } from "../types";
+import type { CostView, NoticePrefs, ProjectEntry, ProjectOverview, SessionList, TargetEntry, TargetOverview, TargetSession } from "../types";
+import { SessionPage, type SessionTab } from "./SessionPage";
 import { Stat } from "./ui";
 
 const SCOPES: Scope[] = ["day", "week", "month"];
 const SCOPE_LABEL = { day: "scopeDay", week: "scopeWeek", month: "scopeMonth" } as const;
 
-type Tab = "overview" | "chat" | "files" | "trace" | "context" | "tools" | "cost";
 type View = "projects" | "targets";
 const KIND_LABEL = { project: "kindProject", category: "kindCategory", label: "kindLabel", repository: "kindRepository" } as const;
 
@@ -70,61 +64,6 @@ function MuteButton({ entry }: { entry: ProjectEntry }) {
   return <button className="btn s" title={t("muteHint")} onClick={toggle}>{t(muted ? "unmuteNotices" : "muteNotices")}</button>;
 }
 
-/** A session of the project, laid out in full: overview, chat, files, trace, context, tools. */
-function SessionPage({ s, list, onBack, backLabel }: { s: SessionDay; list: SessionList; onBack: () => void; backLabel: string }) {
-  const [tab, setTab] = useState<Tab>("overview");
-  const [jump, setJump] = useState<ChatJump | null>(null);
-  const needsTrace = tab === "trace" || tab === "context" || tab === "tools";
-  useEffect(() => (setTab("overview"), setJump(null)), [s.session_id]);
-  const { trace, error } = useTrace(s.session_id, needsTrace);
-  const outcomes = useOutcomes(s.session_id, tab === "trace" || tab === "tools");
-  const about = useAbout(s.session_id);
-  const names = useMemo(() => new Map((about?.agents ?? []).flatMap((a) => (a.label ? [[a.agent, a.label] as const] : []))), [about]);
-  const toChat = (j: ChatJump) => (setJump(j), setTab("chat"));
-  return (
-    <div className="body">
-      <div>
-        <button className="btn s" onClick={onBack}>‹ {backLabel}</button>
-      </div>
-      <header>
-        <h2 className="pj-title">{s.label ?? t("noWorkingDir")}</h2>
-        {about?.title && <p className="pj-about" title={t(about.title_by_you ? "titleByYou" : "titleByClaude")}>{about.title}</p>}
-        <div className="vnote mono">{s.native_session_id}</div>
-        {about && (about.worktree_path || about.pull_requests.length > 0) && (
-          <div className="chips pj-links">
-            {about.worktree_path && <span className="chip" title={about.worktree_path}>{t("worktreeChip", { name: about.worktree_branch ?? about.worktree_path.split("/").pop()! })}</span>}
-            {about.pull_requests.slice(-8).map((p) => (
-              <button key={`${p.repository}#${p.number}`} className="chip" title={t("prOpen")} onClick={() => void api.openPullRequest(s.session_id, p.repository, p.number).catch(() => undefined)}>
-                {p.repository.split("/")[1]}#{p.number}
-              </button>
-            ))}
-            {about.pull_requests.length > 8 && <span className="vnote">{t("prMore", { n: about.pull_requests.length - 8 })}</span>}
-          </div>
-        )}
-      </header>
-      <div className="seg" role="group" aria-label={t("tabsAria")} style={{ alignSelf: "flex-start" }}>
-        {(["overview", "chat", "files", "trace", "context", "tools", "cost"] as const).map((k) => (
-          <button key={k} aria-pressed={tab === k} onClick={() => (setTab(k), setJump(null))}>
-            {t(({ overview: "tabOverview", chat: "tabChat", files: "tabFiles", trace: "tabTrace", context: "tabContext", tools: "tabTools", cost: "tabCost" } as const)[k])}
-          </button>
-        ))}
-      </div>
-      <div className="panel">
-        {tab === "overview" && <SessionDetail s={s} tz={list.timezone} pricing={list.pricing} range />}
-        {tab === "chat" && <ChatView key={`${s.session_id}/${jump?.agent ?? ""}/${jump?.call ?? ""}`} sessionId={s.session_id} jump={jump} names={names} />}
-        {tab === "files" && <FilesView sessionId={s.session_id} onChat={toChat} />}
-        {needsTrace && error && <p className="vnote">{error}</p>}
-        {needsTrace && !error && !trace && <p className="vnote">…</p>}
-        {tab === "trace" && trace && <TraceView trace={trace} outcomes={outcomes} about={about} onChat={toChat} />}
-        {tab === "context" && trace && <ContextView trace={trace} sessionId={s.session_id} />}
-        {tab === "tools" && trace && <ToolsView trace={trace} outcomes={outcomes} />}
-        {tab === "tools" && trace && <HooksSection sessionId={s.session_id} />}
-        {tab === "cost" && <CostTab sessionId={s.session_id} />}
-      </div>
-    </div>
-  );
-}
-
 /**
  * Projects or targets on the left, the sessions of the chosen one on the
  * right. Projects go by repository; targets follow the bindings (T-0045), so
@@ -163,6 +102,7 @@ export function Projects({
   const [session, setSession] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [now] = useState(Date.now());
+  const [tab, setTab] = useState<SessionTab>("overview");
 
   useEffect(() => {
     let live = true;
@@ -258,7 +198,7 @@ export function Projects({
         {!current || !list || !overview ? (
           <div className="body" aria-busy={!overview} />
         ) : open ? (
-          <SessionPage s={open} list={list} onBack={() => setSession(null)} backLabel={current.title} />
+          <SessionPage tab={tab} onTab={setTab} s={open} list={list} onBack={() => setSession(null)} backLabel={current.title} />
         ) : (
           <>
             <header className="pj-head">

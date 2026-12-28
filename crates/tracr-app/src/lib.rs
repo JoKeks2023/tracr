@@ -20,10 +20,12 @@ pub mod environment;
 pub mod export;
 pub mod files;
 pub mod fleet;
+pub mod health;
 pub mod hookruns;
 pub mod hooks;
 pub mod jobs;
 pub mod latest;
+pub mod library;
 pub mod limits;
 pub mod manual;
 pub mod mcp;
@@ -41,6 +43,7 @@ pub mod secrets;
 pub mod setup;
 pub mod targets;
 pub mod terminal;
+pub mod tools;
 pub mod trace;
 mod transcripts;
 
@@ -905,12 +908,26 @@ impl Reader {
 
     /// Cost per day and model, cache health and a what-if over a range of days (estimates).
     pub fn analytics(&self, from: &str, to: &str) -> Result<analytics::Analytics> {
+        self.project_analytics(from, to, None)
+    }
+
+    /// The same for one project (its key on the projects page).
+    pub fn project_analytics(
+        &self,
+        from: &str,
+        to: &str,
+        project: Option<&str>,
+    ) -> Result<analytics::Analytics> {
         analytics::analytics(
             &self.derived()?,
             &self.reporting_zone()?,
             from,
             to,
-            quota::load_prefs(&self.data_dir).show_automated,
+            &analytics::Scope {
+                show_automated: quota::load_prefs(&self.data_dir).show_automated,
+                project,
+                config: &projects::read_config(&self.conn)?,
+            },
         )
     }
 
@@ -991,6 +1008,13 @@ impl Reader {
         )
     }
 
+    /// What the sessions of a range of days are called, read on demand, never stored (T-0077).
+    pub fn session_titles(&self, from: &str, to: &str) -> Result<Vec<about::SessionTitle>> {
+        let list = self.sessions(from, to)?.sessions;
+        let ids: Vec<String> = list.into_iter().map(|s| s.session_id).collect();
+        about::titles(&self.conn, &self.derived()?, &self.provider_paths()?, &ids)
+    }
+
     /// The cost of a session by effort, skill, MCP server and subagent type,
     /// read on demand, never stored (T-0068).
     pub fn session_breakdown(&self, session_id: &str) -> Result<breakdown::Breakdown> {
@@ -1003,9 +1027,19 @@ impl Reader {
         )
     }
 
-    /// The same for all sessions of a range of days (T-0071). Reads all their transcripts.
-    pub fn range_breakdown(&self, from: &str, to: &str) -> Result<breakdown::Breakdown> {
-        let list = self.sessions(from, to)?.sessions;
+    /// The same for all sessions of a range of days (T-0071), or those of one
+    /// project (its key on the projects page). Reads all their transcripts.
+    pub fn range_breakdown(
+        &self,
+        from: &str,
+        to: &str,
+        project: Option<&str>,
+    ) -> Result<breakdown::Breakdown> {
+        let mut list = self.sessions(from, to)?.sessions;
+        if let Some(key) = project {
+            let config = projects::read_config(&self.conn)?;
+            list.retain(|s| projects::entry_of_session(s, &config).key == key);
+        }
         let ids: Vec<String> = list.into_iter().map(|s| s.session_id).collect();
         breakdown::breakdown(
             &self.conn,
@@ -1022,6 +1056,41 @@ impl Reader {
         let list = self.sessions(from, to)?.sessions;
         let ids: Vec<String> = list.into_iter().map(|s| s.session_id).collect();
         permissions::permissions(
+            &self.conn,
+            &self.derived()?,
+            &self.provider_paths()?,
+            &ids,
+            self.range_bounds(from, to)?,
+        )
+    }
+
+    /// Calls, how they ended and how long they took, by tool, for a range of
+    /// days (T-0081). Reads the transcripts of all its sessions, never stored.
+    pub fn range_tools(&self, from: &str, to: &str) -> Result<tools::RangeTools> {
+        let list = self.sessions(from, to)?.sessions;
+        let ids: Vec<String> = list.into_iter().map(|s| s.session_id).collect();
+        let (mut day, last): (jiff::civil::Date, jiff::civil::Date) = (from.parse()?, to.parse()?);
+        let mut days = Vec::new();
+        while day <= last {
+            let name = day.to_string();
+            let bounds = self.range_bounds(&name, &name)?;
+            days.push((name, bounds));
+            day = day.tomorrow()?;
+        }
+        tools::tools(
+            &self.conn,
+            &self.derived()?,
+            &self.provider_paths()?,
+            &ids,
+            &days,
+        )
+    }
+
+    /// The hook runs of all sessions of a range of days (T-0083).
+    pub fn range_hooks(&self, from: &str, to: &str) -> Result<hookruns::RangeHooks> {
+        let list = self.sessions(from, to)?.sessions;
+        let ids: Vec<String> = list.into_iter().map(|s| s.session_id).collect();
+        hookruns::range_hooks(
             &self.conn,
             &self.derived()?,
             &self.provider_paths()?,
@@ -1258,26 +1327,33 @@ impl Reader {
         read_roots(&self.conn, RootKind::Config)
     }
 
-    /// How Claude Code is set up, read on demand from the approved Claude folders (T-0016).
+    /// How Claude Code is set up and what the check says about it, read on
+    /// demand from the approved Claude folders (T-0016, T-0080).
     pub fn environment(&self) -> Result<environment::Environment> {
-        let roots: Vec<PathBuf> = self
-            .config_roots()?
-            .into_iter()
-            .map(PathBuf::from)
-            .collect();
-        Ok(environment::read(&roots))
+        Ok(environment::read_with(
+            &self.config_paths()?,
+            &self.repositories()?,
+            self.session_findings()?,
+        ))
     }
 
-    /// Setup facts of every repository observed under an approved repository
-    /// root, and the plans in the approved Claude folders (TRACR-23). Read
-    /// on demand, never stored.
-    pub fn project_setup(&self) -> Result<SetupView> {
-        let roots: Vec<PathBuf> = self
-            .repository_roots()?
-            .into_iter()
-            .map(PathBuf::from)
-            .collect();
-        let mut toplevels: std::collections::BTreeSet<PathBuf> = Default::default();
+    /// Sessions of the last 30 days worth a look; none before the first import.
+    fn session_findings(&self) -> Result<Vec<health::Finding>> {
+        let Some(derived) = tracr_store::derived::open_read_only(&self.data_dir)? else {
+            return Ok(vec![]);
+        };
+        let limit = match costwatch::load(&self.data_dir).session {
+            0 => health::sessions::DEFAULT_LIMIT,
+            n => n,
+        };
+        let now = jiff::Timestamp::now().as_millisecond();
+        health::sessions::findings(&derived, &self.reporting_zone()?, now, limit)
+    }
+
+    /// Every repository observed under an approved repository root.
+    fn repositories(&self) -> Result<Vec<PathBuf>> {
+        let roots = self.repository_roots()?;
+        let mut toplevels: BTreeSet<PathBuf> = Default::default();
         for (_, _, json) in ledger::git_contexts(&self.conn)? {
             let Some(g) = serde_json::from_str::<tracr_core::evidence::Facts>(&json)
                 .ok()
@@ -1292,15 +1368,50 @@ impl Reader {
                 toplevels.insert(top);
             }
         }
-        let config: Vec<PathBuf> = self
-            .config_roots()?
-            .into_iter()
-            .map(PathBuf::from)
-            .collect();
+        Ok(toplevels.into_iter().collect())
+    }
+
+    /// Setup facts of every repository observed under an approved repository
+    /// root, and the plans in the approved Claude folders (TRACR-23). Read
+    /// on demand, never stored.
+    pub fn project_setup(&self) -> Result<SetupView> {
         Ok(SetupView {
-            projects: toplevels.iter().map(|t| setup::inspect(t)).collect(),
-            plans: setup::plans(&config),
+            projects: self
+                .repositories()?
+                .iter()
+                .map(|t| setup::inspect(t))
+                .collect(),
+            plans: setup::plans(&self.config_paths()?),
         })
+    }
+
+    /// What Claude is given to read: titles and sizes, no text (T-0076).
+    pub fn library(&self) -> Result<library::Library> {
+        // A worktree Claude made repeats its repository.
+        let repositories: Vec<PathBuf> = self
+            .repositories()?
+            .into_iter()
+            .filter(|r| !r.to_string_lossy().contains("/.claude/worktrees/"))
+            .collect();
+        Ok(library::read(&self.config_paths()?, &repositories))
+    }
+
+    /// The text of one file the environment or the library lists.
+    pub fn document(&self, path: &str) -> Result<library::DocumentText> {
+        library::document(
+            &environment::inventory(&self.config_paths()?),
+            &self.library()?,
+            path,
+        )
+    }
+
+    /// `path`, if the environment or the library lists it.
+    pub fn listed_document(&self, path: &str) -> Result<PathBuf> {
+        library::listed(
+            &environment::inventory(&self.config_paths()?),
+            &self.library()?,
+            path,
+        )
     }
 
     pub fn sources(&self, kind: Option<&str>) -> Result<Vec<SourceSummary>> {

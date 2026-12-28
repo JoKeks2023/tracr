@@ -187,3 +187,63 @@ fn failed_blocked_and_refused_calls_are_told_apart() {
     let o = Reader::open(&data).unwrap().session_outcomes(&id).unwrap();
     assert_eq!((o.calls.len(), o.unreadable), (0, 1));
 }
+
+#[test]
+fn the_tools_of_a_period_with_how_their_calls_ended() {
+    let dir = TempDir::new().unwrap();
+    let (data, root) = (dir.path().join("data"), dir.path().join("projects"));
+    let mut a = ClaudeSession::new(A);
+    let mut call = |at: &str, msg: &str, id: &str, name: &str| {
+        let mut v: Value = serde_json::from_str(&a.assistant(at, msg, 10)).unwrap();
+        v["message"]["content"] =
+            json!([{"type": "tool_use", "id": id, "name": name, "input": {}}]);
+        v.to_string()
+    };
+    let calls = [
+        call("09:01", "m1", "t1", "Bash"),
+        call("09:01", "m2", "t2", "Bash"),
+        call("09:01", "m3", "t3", "Bash"),
+        call("09:01", "m4", "t4", "Read"),
+    ];
+    let failed = result(&mut a, "t1", true, "exit 1", None);
+    let mut lines = vec![a.prompt("09:00")];
+    lines.extend(calls);
+    lines.extend([
+        failed.clone(),
+        failed, // copied by a resume: once
+        result(&mut a, "t2", true, "no", Some("user-rejected")),
+        result(&mut a, "t3", false, "ok", None),
+        result(&mut a, "t4", true, "no", Some("automode-blocked")),
+    ]);
+    write_lines(
+        &root.join("-Users-dev-project").join(format!("{A}.jsonl")),
+        &lines,
+    );
+    let mut app = App::open_writer(&data, Box::new(SystemClock)).unwrap();
+    app.add_root(RootKind::Provider, &root).unwrap();
+    app.import(&mut |_, _| {}).unwrap();
+    app.rebuild().unwrap();
+    let r = Reader::open(&data).unwrap();
+
+    let all = r.range_tools("2026-09-27", DAY).unwrap();
+    assert_eq!((all.sessions, all.unsupported, all.unreadable), (1, 0, 0));
+    assert_eq!(all.days, ["2026-09-27", DAY]);
+    assert_eq!(all.tools.len(), 2);
+    let bash = &all.tools[0];
+    assert_eq!((bash.name.as_str(), bash.calls, bash.known), ("Bash", 3, 3));
+    assert_eq!((bash.failed, bash.blocked, bash.refused), (1, 0, 1));
+    assert_eq!(bash.days, [0, 3]);
+    assert_eq!((bash.timed, bash.median_ms), (3, Some(60_000)));
+    assert_eq!((bash.session_count, bash.sessions[0].calls), (1, 3));
+    assert_eq!(
+        (bash.sessions[0].failed, bash.sessions[0].day.as_str()),
+        (1, DAY)
+    );
+    assert_eq!((all.tools[1].blocked, all.tools[1].failed), (1, 0));
+    assert!(
+        r.range_tools("2026-09-27", "2026-09-27")
+            .unwrap()
+            .tools
+            .is_empty()
+    );
+}

@@ -387,6 +387,14 @@ export interface SessionQuery {
   min_cost_nano?: number | null;
 }
 
+/** What a session is called; read from its transcript, not stored. */
+export interface SessionTitle {
+  session_id: string;
+  title: string | null;
+  worktree_branch: string | null;
+  pull_requests: number[];
+}
+
 export interface SessionSearch {
   list: SessionList;
   /** Sessions in the period before filtering. */
@@ -698,6 +706,41 @@ export interface Decided {
   category: string | null;
   calls: number;
 }
+/** The hook runs of all sessions of a period. */
+export interface RangeHooks {
+  sessions: number;
+  unsupported: number;
+  hooks: HookRun[];
+  other: number;
+  unreadable: number;
+}
+
+export interface ToolUse {
+  name: string;
+  kind: string;
+  calls: number;
+  /** Calls whose transcripts state how they ended. */
+  known: number;
+  failed: number;
+  blocked: number;
+  refused: number;
+  timed: number;
+  median_ms: number | null;
+  longest_ms: number | null;
+  days: number[];
+  session_count: number;
+  sessions: { session_id: string; day: string; calls: number; failed: number }[];
+}
+
+/** How the tools were used in a period, over all sessions. */
+export interface RangeTools {
+  sessions: number;
+  unsupported: number;
+  unreadable: number;
+  days: string[];
+  tools: ToolUse[];
+}
+
 export interface RangePermissions {
   /** Claude Code sessions. */
   sessions: number;
@@ -876,15 +919,41 @@ export interface ModelCost {
   amount_nano: number | null;
   partial: boolean;
 }
+export interface TokenKinds {
+  input: TokenCount;
+  output: TokenCount;
+  cache_read: TokenCount;
+  cache_write: TokenCount;
+}
+export interface Activity {
+  /** A session active on two days counts on both, and once in a total. */
+  sessions: number;
+  prompts: number;
+  requests: number;
+  tokens: TokenKinds;
+}
 export interface CostDay {
   day: string;
   models: ModelCost[];
+  activity: Activity;
+}
+/** Cost of a project under the key it has on the projects page. */
+export interface ProjectCost {
+  key: string;
+  kind: ProjectEntry["kind"];
+  label: string;
+  sessions: number;
+  requests: number;
+  amount_nano: number | null;
+  partial: boolean;
 }
 export interface SessionCache {
   session_id: string;
   label: string | null;
   tokens: number;
   hit_ratio: number;
+  /** The last day of the range on which it made a request. */
+  day: string;
 }
 export interface CacheStats {
   fresh_tokens: number;
@@ -913,6 +982,11 @@ export interface Analytics {
   from: string;
   to: string;
   pricing: PricingInfo;
+  /** The project the figures are of; null for all. */
+  project: string | null;
+  /** Every project of the range, also when the figures are of one. */
+  projects: ProjectCost[];
+  total: Activity;
   days: CostDay[];
   models: ModelCost[];
   cache: CacheStats;
@@ -976,7 +1050,41 @@ export interface Latest {
 }
 
 /** Where an environment item comes from: your own Claude folder or a plugin. */
-export type EnvOrigin = { kind: "user" } | { kind: "plugin"; plugin: string };
+export type EnvOrigin = { kind: "user" } | { kind: "plugin" | "project"; plugin: string };
+
+export interface LibraryDocument {
+  kind: "instructions" | "rule" | "memory_index" | "memory_topic" | "plan";
+  name: string;
+  /** The repository or auto-memory folder; null for your Claude folder. */
+  project: string | null;
+  path: string;
+  bytes: number;
+  modified_ms: number | null;
+}
+export interface CanonRecord {
+  title: string;
+  kind: string | null;
+  date: string | null;
+  canon: boolean;
+  superseded_by: string | null;
+  body: string;
+}
+/** What Claude is given to read: names and sizes, no text (T-0076). */
+export interface Library {
+  skills: EnvItem[];
+  commands: EnvItem[];
+  agents: EnvItem[];
+  hooks: EnvHook[];
+  mcp_servers: EnvMcpServer[];
+  memory: LibraryDocument[];
+  plans: LibraryDocument[];
+  canons: { project: string; path: string; records: CanonRecord[] }[];
+}
+export interface DocumentText {
+  path: string;
+  text: string;
+  cut: boolean;
+}
 
 export interface EnvItem {
   name: string;
@@ -1045,12 +1153,17 @@ export interface EnvPermission {
 
 export type EnvSeverity = "error" | "warning" | "info";
 
+export type EnvCategory = "security" | "sessions" | "skills_hooks" | "configuration" | "plugins" | "instructions";
+
 export interface EnvFinding {
   rule: string;
+  category: EnvCategory;
   severity: EnvSeverity;
   subject: string;
   file: string | null;
   detail: string | null;
+  /** The session it is about, and a day on which it can be opened. */
+  session: { id: string; day: string } | null;
 }
 
 /** How Claude Code is set up, read on demand from the approved Claude folder (T-0016). */

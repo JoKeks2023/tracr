@@ -93,25 +93,39 @@ pub(crate) fn open(path: &Path) -> Result<File> {
 /// How many transcripts are read at the same time.
 const READERS: usize = 4;
 
-/// Reads many transcripts with `read`; the results are in no fixed order.
+/// Reads many transcripts with `read`; the results are in the order of the paths.
 pub(crate) fn read_all<T: Send>(paths: &[PathBuf], read: impl Fn(&Path) -> T + Sync) -> Vec<T> {
+    let read = |p: &PathBuf| read(p);
+    each_of(paths, read).into_iter().map(|(_, t)| t).collect()
+}
+
+/// `read` for every item, a few at the same time, in the order of the items.
+pub(crate) fn each_of<I: Sync, T: Send>(
+    items: &[I],
+    read: impl Fn(&I) -> T + Sync,
+) -> Vec<(usize, T)> {
     let next = AtomicUsize::new(0);
     let work = || {
         let mut done = Vec::new();
-        while let Some(path) = paths.get(next.fetch_add(1, Ordering::Relaxed)) {
-            done.push(read(path));
+        loop {
+            let at = next.fetch_add(1, Ordering::Relaxed);
+            let Some(item) = items.get(at) else {
+                return done;
+            };
+            done.push((at, read(item)));
         }
-        done
     };
-    std::thread::scope(|s| {
-        let readers: Vec<_> = (0..READERS.min(paths.len()))
+    let mut all: Vec<(usize, T)> = std::thread::scope(|s| {
+        let readers: Vec<_> = (0..READERS.min(items.len()))
             .map(|_| s.spawn(work))
             .collect();
         readers
             .into_iter()
             .flat_map(|r| r.join().unwrap_or_default())
             .collect()
-    })
+    });
+    all.sort_by_key(|(at, _)| *at);
+    all
 }
 
 /// Calls `f` for every line of a transcript (decompressed if needed). Lines

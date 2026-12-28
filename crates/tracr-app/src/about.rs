@@ -5,7 +5,7 @@
 //! stored: titles and task descriptions are content.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Result, bail};
 use rusqlite::Connection;
@@ -173,6 +173,65 @@ pub fn session_about(
     out.title = r.named.or(r.given);
     out.session_id = session_id.to_owned();
     out.unreadable = source.unreadable;
+    Ok(out)
+}
+
+/// What a session is called in a list.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct SessionTitle {
+    pub session_id: String,
+    pub title: Option<String>,
+    pub worktree_branch: Option<String>,
+    /// Numbers of the pull requests it worked with, in order.
+    pub pull_requests: Vec<u64>,
+}
+
+/// The titles of many sessions, from their main conversations. Sessions
+/// without a readable transcript, and those of Codex, are left out.
+pub fn titles(
+    ledger: &Connection,
+    derived: &Connection,
+    roots: &[PathBuf],
+    sessions: &[String],
+) -> Result<Vec<SessionTitle>> {
+    let mut ids = HashMap::new();
+    for id in sessions {
+        let source = transcripts::of_session(ledger, derived, roots, id)?;
+        if source.provider != tracr_provider_claude::PRODUCER {
+            continue;
+        }
+        // A resumed session can have several files.
+        for t in source.transcripts {
+            if t.stream.native_agent.is_none() {
+                ids.insert(t.path, id.clone());
+            }
+        }
+    }
+    let paths: Vec<PathBuf> = ids.keys().cloned().collect();
+    let read = |path: &Path| {
+        let mut r = Reading::default();
+        transcripts::each_line(path, |l| {
+            if l.contains("-title\"")
+                || l.contains("\"pr-link\"")
+                || l.contains("\"worktree-state\"")
+            {
+                r.line(l, None);
+            }
+        })
+        .ok()?;
+        Some(SessionTitle {
+            session_id: ids[path].clone(),
+            title: r.named.or(r.given),
+            worktree_branch: r.out.worktree_branch,
+            pull_requests: r.out.pull_requests.iter().map(|p| p.number).collect(),
+        })
+    };
+    let mut out: Vec<SessionTitle> = transcripts::read_all(&paths, read)
+        .into_iter()
+        .flatten()
+        .collect();
+    out.sort_by(|a, b| (&a.session_id, a.title.is_none()).cmp(&(&b.session_id, b.title.is_none())));
+    out.dedup_by(|b, a| a.session_id == b.session_id);
     Ok(out)
 }
 

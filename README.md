@@ -40,7 +40,7 @@ tracr reads the evidence your tools already leave on disk, keeps every session v
 | **Money kinds never mix** | Estimated API cost, a provider's own figure, subscription cost and real expense are separate kinds. An estimate is labelled *"API-equivalent estimate, not spend"*. A missing price is *unpriced*, never `0`. |
 | **Immutable evidence, rebuildable views** | The ledger is append-only. Everything you see is derived from it and can be rebuilt. Your corrections survive a rebuild; changes show up as discrepancies, never as silent edits. |
 | **You can fix the numbers** | Confirm as work, mark as break, split, retarget, add manual entries, run a timer, then review the day. Every correction is revisioned and can be undone. |
-| **Local-first and metadata-only** | No account, no sync, no upload. Prompt and tool text is never stored; the app reads usage, timing and structure. |
+| **Local-first and metadata-only** | No account, no sync, no upload. Prompt and tool text is never stored; what is kept is usage, timing and structure. |
 
 ## How it works
 
@@ -173,11 +173,20 @@ tracr sessions                 # every agent session of the day, listed individu
 
 The **desktop app** (Tauri 2, React) shows the Day view with the timeline, agent lanes, cost and a quality footer, and handles corrections, manual entries and review. See [apps/desktop/README.md](apps/desktop/README.md).
 
+New since 0.13.0, not in a release yet:
+- **One place per tool:** hooks, commands, MCP servers, skills, agents, plugins, memory, canon and permissions each have an entry in the rail, with a list to filter and the full text next to it. What a repository keeps in its own `.claude` folder is there too.
+- **Sessions with everything in them:** the list shows sessions by project with their titles; next to it the chosen one with its conversation, trace, changed files with diffs, context window, tools and cost.
+- **Analytics:** tokens, cache, estimated cost, models and activity over any period, for everything or one project.
+- **Tools:** every tool over all sessions: how often, how it ended, how long it took. The same for hooks and permissions.
+- **Check:** 62 rules look at settings, permissions, hooks, skills, plugins, instructions and expensive sessions, and say what to change. A search finds keys in transcripts.
+- **While it runs:** go to the terminal tab of a waiting session from its card, a notice or a system-wide shortcut; background jobs, time in state and quiet hours.
+- **Claude asks tracr:** a read-only MCP server for times, sessions, cost and limits, off by default.
+
 New in 0.13.0:
 - **Session search** (Sessions): find the sessions of a day, week or month by name, folder, branch, repository or ID, and filter by provider, project, branch, model, tool, target, subagents and minimum estimated cost. It searches metadata only; there is no full-text search.
 - **Suggestions and bindings:** an issue key in a session's branch name (`tracr-12-checkout`) is suggested in the session's sheet. *Bind* puts your work time in that session on the issue; *Not this* rejects the suggestion for that session until you take the rejection back. The sheet also binds the session, or its whole repository from now on, to any project, category or label, and changes or ends a binding, from now on or from its start. A binding never changes how much time is counted. Settings → Projects lists all bindings and ends them from now on; time before the end stays bound.
 - **Cost per target** (Projects → Targets): agent time, tokens and estimated API cost per issue, project, category or repository. Every request counts for what its session was bound to when it started. Requests with disagreeing bindings are shown on their own line.
-- **Setup → Repositories:** which agent instruction files your repositories have, and what looks wrong with them.
+- **Check → Repositories:** which agent instruction files your repositories have, and what looks wrong with them.
 
 To run the desktop app from source:
 
@@ -229,12 +238,12 @@ CI runs formatting, clippy and tests on Linux, builds and tests on macOS, and ch
 
 tracr never stores prompt text, assistant messages or tool output. It stores structure, timing, model names, token counts and tool names. Provider folders are read only after you approve them, the desktop window has no filesystem, shell or network capability, and tracr sends your history nowhere.
 
-Some views need more than that and read the transcripts below the approved folders at that moment: the chat, files, tools, context and cost of a session, running background jobs, and the search for keys, which runs only when you start it, or on new records if you switch its notice on, and shows where a key is, never the key. None of what they read is stored. The session search looks at metadata only.
+Some views need more than that and read the transcripts below the approved folders at that moment: the chat, files, tools, context and cost of a session, running background jobs, and the search for keys, which runs only when you start it, or on new records if you switch its notice on, and shows where a key is, never the key. None of what they read is stored. The session search looks at metadata and at the sessions' titles; it does not search conversations. Inside an open conversation you can search.
 
 Four sources are opt-in and each stores only numbers and names, never text:
 - **Rate limits.** Codex rollouts already carry the plan limits and credits; for Claude Code you can turn on a status line tap that copies the limit figures Claude Code reports into a local file. Turning it off restores your previous status line.
 - **Hooks.** If you switch them on, Claude Code tells tracr when a session starts, waits or stops (event, session id, kind and time only), so the app can show who is waiting for you.
-- **Running sessions and setup.** If you approve your Claude folder, tracr reads the session registry in it (process, state, name, folder) to show running sessions, and shows your Claude Code setup under Setup: names, descriptions, sizes and dates of skills, commands, agents, plugins, hooks and memory files, read on demand and never stored. File contents, environment values, hook command lines and MCP arguments are never shown, and key files in that folder are never opened. Setup → Repositories does not need the Claude folder: it looks at repositories inside the repository folders you approved and shows the size, date and `@path` references of `CLAUDE.md` and `AGENTS.md`, the number of records in `.claude/canon.md` and the server names in `.mcp.json`. Of the plans in an approved Claude folder it shows only number, size and date.
+- **Running sessions and setup.** If you approve your Claude folder, tracr reads the session registry in it (process, state, name, folder) to show running sessions, and shows your Claude Code setup: skills, commands, agents, plugins, hooks, memory files and plans, read on demand and never stored. The text of a skill, command, agent, memory file, plan or canon is read when you open it, shown, and not kept. Environment values, hook command lines and MCP arguments are never shown, and key files in that folder are never opened. In repositories inside the repository folders you approved it does the same for `CLAUDE.md`, `AGENTS.md` and what is in `.claude`. Check → Repositories does not need the Claude folder: it looks at repositories inside the repository folders you approved and shows the size, date and `@path` references of `CLAUDE.md` and `AGENTS.md`, the number of records in `.claude/canon.md` and the server names in `.mcp.json`.
 - **Notifications.** Warnings about limits, cost and waiting sessions are shown by the system; nothing is sent anywhere.
 
 **Claude asks tracr** (Settings, off by default) lets Claude Code ask tracr for times, sessions, cost and limits, read-only. What tracr answers becomes part of that Claude conversation and goes to its provider like the rest of it.

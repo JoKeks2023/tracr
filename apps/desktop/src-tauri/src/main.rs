@@ -545,9 +545,10 @@ async fn range_breakdown(
     ctx: tauri::State<'_, Ctx>,
     from: String,
     to: String,
+    project: Option<String>,
 ) -> Result<tracr_app::breakdown::Breakdown, String> {
     Reader::open(&ctx.dir()?)
-        .and_then(|r| r.range_breakdown(&from, &to))
+        .and_then(|r| r.range_breakdown(&from, &to, project.as_deref()))
         .map_err(err)
 }
 
@@ -561,6 +562,38 @@ async fn range_permissions(
     Reader::open(&ctx.dir()?)
         .and_then(|r| r.range_permissions(&from, &to))
         .map_err(err)
+}
+
+/// The hook runs of a range of days. Reads all its transcripts, so only when asked.
+#[tauri::command]
+async fn range_hooks(
+    ctx: tauri::State<'_, Ctx>,
+    from: String,
+    to: String,
+) -> Result<tracr_app::hookruns::RangeHooks, String> {
+    let dir = ctx.dir()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        Reader::open(&dir).and_then(|r| r.range_hooks(&from, &to))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(err)
+}
+
+/// How the tools were used in a range of days. Reads all its transcripts, so only when asked.
+#[tauri::command]
+async fn range_tools(
+    ctx: tauri::State<'_, Ctx>,
+    from: String,
+    to: String,
+) -> Result<tracr_app::tools::RangeTools, String> {
+    let dir = ctx.dir()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        Reader::open(&dir).and_then(|r| r.range_tools(&from, &to))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(err)
 }
 
 /// The hook runs of a session: count, failures and duration, read on demand.
@@ -642,6 +675,10 @@ async fn open_changed_file(
         .and_then(|r| r.session_files(&session_id))
         .and_then(|f| tracr_app::files::changed_path(&f, &path))
         .map_err(err)?;
+    open_as_text(&path, reveal)
+}
+
+fn open_as_text(path: &std::path::Path, reveal: bool) -> Result<(), String> {
     let done = std::process::Command::new("open")
         .arg(if reveal { "-R" } else { "-t" })
         .arg(path)
@@ -835,9 +872,10 @@ async fn analytics(
     ctx: tauri::State<'_, Ctx>,
     from: String,
     to: String,
+    project: Option<String>,
 ) -> Result<tracr_app::analytics::Analytics, String> {
     Reader::open(&ctx.dir()?)
-        .and_then(|r| r.analytics(&from, &to))
+        .and_then(|r| r.project_analytics(&from, &to, project.as_deref()))
         .map_err(err)
 }
 
@@ -918,6 +956,58 @@ async fn project_setup(ctx: tauri::State<'_, Ctx>) -> Result<tracr_app::SetupVie
         .await
         .map_err(|e| e.to_string())?
         .map_err(err)
+}
+
+/// What the sessions of a range are called, from their transcripts.
+#[tauri::command]
+async fn session_titles(
+    ctx: tauri::State<'_, Ctx>,
+    from: String,
+    to: String,
+) -> Result<Vec<tracr_app::about::SessionTitle>, String> {
+    let dir = ctx.dir()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        Reader::open(&dir).and_then(|r| r.session_titles(&from, &to))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(err)
+}
+
+/// Skills, commands, agents, memory, plans and canon of the approved folders: names, no text.
+#[tauri::command]
+async fn library(ctx: tauri::State<'_, Ctx>) -> Result<tracr_app::library::Library, String> {
+    let dir = ctx.dir()?;
+    tauri::async_runtime::spawn_blocking(move || Reader::open(&dir).and_then(|r| r.library()))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(err)
+}
+
+/// The text of one listed file, read when it is opened.
+#[tauri::command]
+async fn document(
+    ctx: tauri::State<'_, Ctx>,
+    path: String,
+) -> Result<tracr_app::library::DocumentText, String> {
+    let dir = ctx.dir()?;
+    tauri::async_runtime::spawn_blocking(move || Reader::open(&dir).and_then(|r| r.document(&path)))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(err)
+}
+
+/// Shows a listed file in Finder, or opens it in the text editor.
+#[tauri::command]
+async fn open_document(
+    ctx: tauri::State<'_, Ctx>,
+    path: String,
+    reveal: bool,
+) -> Result<(), String> {
+    let path = Reader::open(&ctx.dir()?)
+        .and_then(|r| r.listed_document(&path))
+        .map_err(err)?;
+    open_as_text(&path, reveal)
 }
 
 /// Looks for keys and tokens in the approved transcripts, when the user asks for it.
@@ -2007,6 +2097,10 @@ fn main() {
             show_terminal,
             environment,
             project_setup,
+            session_titles,
+            library,
+            document,
+            open_document,
             secret_scan,
             get_cost_alerts,
             set_cost_alerts,
@@ -2034,6 +2128,8 @@ fn main() {
             session_breakdown,
             range_breakdown,
             range_permissions,
+            range_tools,
+            range_hooks,
             session_hook_runs,
             session_context,
             session_about,

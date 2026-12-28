@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 export type RootKind = "provider" | "repository" | "config";
 import type { BindingConfig, BindingOp, ProjectOp, ProjectsView, SessionQuery, SessionSearch, SetupView } from "./types";
-import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, ChatPage, ChatQuery, FilesOnDisk, SessionAbout, SessionContext, SessionFiles, SessionOutcomes, SessionTrace, Limits, ProjectOverview, QuotaPrefs, RangePermissions, HookRuns, HooksView, AutostartView, Jump, Environment, Analytics, Breakdown, CostAlertPrefs, McpView, NoticePrefs, SecretScan, Fleet, Status, TargetOption, TargetOverview } from "./types";
+import type { CorrectionRequest, ManualRequest, DayAgents, DayList, Refreshed, SessionList, ChatPage, ChatQuery, FilesOnDisk, SessionAbout, SessionContext, SessionFiles, SessionOutcomes, SessionTitle, SessionTrace, Limits, ProjectOverview, QuotaPrefs, RangePermissions, RangeTools, RangeHooks, HookRuns, HooksView, AutostartView, Jump, DocumentText, Environment, Library, Analytics, Breakdown, CostAlertPrefs, McpView, NoticePrefs, SecretScan, Fleet, Status, TargetOption, TargetOverview } from "./types";
 
 // The only way the window reaches tracr: its own commands (AD-12).
 export const api = {
@@ -18,10 +18,13 @@ export const api = {
   sessionOutcomes: (sessionId: string) => invoke<SessionOutcomes>("session_outcomes", { sessionId }),
   sessionBreakdown: (sessionId: string) => invoke<Breakdown>("session_breakdown", { sessionId }),
   rangePermissions: (from: string, to: string) => invoke<RangePermissions>("range_permissions", { from, to }),
-  rangeBreakdown: (from: string, to: string) => invoke<Breakdown>("range_breakdown", { from, to }),
+  rangeHooks: (from: string, to: string) => invoke<RangeHooks>("range_hooks", { from, to }),
+  rangeTools: (from: string, to: string) => invoke<RangeTools>("range_tools", { from, to }),
+  rangeBreakdown: (from: string, to: string, project: string | null) => invoke<Breakdown>("range_breakdown", { from, to, project }),
   sessionHookRuns: (sessionId: string) => invoke<HookRuns>("session_hook_runs", { sessionId }),
   sessionContext: (sessionId: string) => invoke<SessionContext>("session_context", { sessionId }),
   sessionAbout: (sessionId: string) => invoke<SessionAbout>("session_about", { sessionId }),
+  sessionTitles: (from: string, to: string) => invoke<SessionTitle[]>("session_titles", { from, to }),
   openPullRequest: (sessionId: string, repository: string, number: number) =>
     invoke<void>("open_pull_request", { sessionId, repository, number }),
   openChangedFile: (sessionId: string, path: string, reveal: boolean) =>
@@ -42,11 +45,15 @@ export const api = {
   autostartSet: (on: boolean) => invoke<void>("autostart_set", { on }),
   /** How Claude Code is set up and its check, read on demand from the approved Claude folder. */
   environment: () => invoke<Environment>("environment"),
+  /** Skills, commands, agents, memory, plans and canon of the approved folders: names, no text. */
+  library: () => invoke<Library>("library"),
+  document: (path: string) => invoke<DocumentText>("document", { path }),
+  openDocument: (path: string, reveal: boolean) => invoke<void>("open_document", { path, reveal }),
   hooksState: () => invoke<HooksView>("hooks_state"),
   /** Opt in or out of Claude Code's hooks (needs you, your turn); a copy of the settings is made first. */
   hooksSet: (install: boolean) => invoke<void>("hooks_set", { install }),
-  /** Cost per day and model, cache health and a what-if over a range of days (estimates). */
-  analytics: (from: string, to: string) => invoke<Analytics>("analytics", { from, to }),
+  /** Activity, tokens and cost per day, model and project, cache health and a what-if over a range of days (estimates), of all projects or one. */
+  analytics: (from: string, to: string, project: string | null) => invoke<Analytics>("analytics", { from, to, project }),
   getCostAlerts: () => invoke<CostAlertPrefs>("get_cost_alerts"),
   setCostAlerts: (prefs: CostAlertPrefs) => invoke<void>("set_cost_alerts", { prefs }),
   getNoticePrefs: () => invoke<NoticePrefs>("get_notice_prefs"),
